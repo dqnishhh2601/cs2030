@@ -236,3 +236,17 @@ details.going>summary{cursor:pointer;padding:.5rem 0;font-weight:700}
 #app :not(pre):not(.xl):not(.tl)>code{overflow-wrap:anywhere}
 .xl code,.tl code{overflow-wrap:normal!important}
 .q pre:not(.code),.body p pre{overflow-x:auto;max-width:100%;background:var(--surface2);border-radius:10px;padding:.6rem .75rem;font:13px/1.55 var(--mono);margin:.5rem 0}
+
+/* mark sheets */
+.shrow{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.4rem 0;border-bottom:1px solid var(--line,#8883);font-weight:400}
+.shrow>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.shin{flex:0 0 auto;white-space:nowrap}
+.shin input{width:4.6rem;display:inline-block;text-align:right}
+.shres{margin-top:.8rem}
+.opts button{overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%}
+.opts{min-width:0}
+.nw{white-space:nowrap}
+#app p,#app li,.note{overflow-wrap:break-word}
+.note{overflow-wrap:anywhere}
+#app{overflow-wrap:anywhere}
+.tablewrap table{overflow-wrap:break-word}

@@ -1,6 +1,6 @@
 /* Offline support: network first, saved copy as a fallback. */
-const CACHE = 'cs2030-v3-d19';
-const CORE = ['./', './index.html', './assets/app.css', './assets/app.js', './data/curriculum.js', './data/exams.js', './data/reference.js', './data/diagnostic.js', './data/glossary.js', './data/coursemap.js', './manifest.webmanifest', './assets/icon.svg'].concat(Array.from({ length: 19 }, (_, i) => './data/lessons/day' + String(i + 1).padStart(2, '0') + '.js'));
+const CACHE = 'cs2030-v3-d30';
+const CORE = ['./', './index.html', './assets/app.css', './assets/app.js', './data/curriculum.js', './data/exams.js', './data/reference.js', './data/diagnostic.js', './data/glossary.js', './data/coursemap.js', './manifest.webmanifest', './assets/icon.svg'].concat(Array.from({ length: 30 }, (_, i) => './data/lessons/day' + String(i + 1).padStart(2, '0') + '.js'));
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

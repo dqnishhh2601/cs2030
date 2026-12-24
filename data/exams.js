@@ -142,7 +142,7 @@ window.EXAMS = {
       mistakes: ['Capturing a variable that is later reassigned (not effectively final).', 'Returning a String when the question forbids it (use a Consumer instead).'],
       example: { q: 'Sum n inputs without the method touching Scanner.', code: 'int sumInputs(int n, Supplier<Integer> in) {\n    return Stream.generate(in).limit(n).reduce(0, (a, b) -> a + b);\n}\n// Iterator<Integer> it = List.of(1, 2, 3).iterator();\n// sumInputs(3, () -> it.next()) ==> 6', why: 'In the real program pass <code>() -&gt; sc.nextInt()</code>; in a test pass an iterator. The method itself has no side effects.' },
       variations: ['takeWhile/iterate to stop on a condition', 'view(Consumer) to observe internal state'] },
-    { id: 'T12', name: 'Recursion on immutable structures', freq: 2, difficulty: 'Hard', priority: 'Medium (rising)', days: [4, 26],
+    { id: 'T12', name: 'Recursion on immutable structures', freq: 2, difficulty: 'Hard', priority: 'Medium (rising)', days: [5, 26],
       prereq: 'recursion, Optional/Maybe, abstract classes',
       questions: ['2223S1 Q4a', '2526S2 Q22–27'],
       mastery: 'fold/map/contains written with only recursion and the structure\'s own methods',
@@ -162,6 +162,12 @@ window.EXAMS = {
       mistakes: ['Answering from intuition instead of the definition.', 'Missing a negation in the question.'],
       variations: ['Functor/monad laws', 'Immutable collections', 'Exceptions and finally'] }
   ],
+  sheets: {
+    '2324S1': [['Q1', 4, 'T1', 'FilledCircle'], ['Q2', 6, 'T1', 'FilledSquare, delegation'], ['Q3', 5, 'T11', 'Func, decompose'], ['Q4', 4, 'T9', 'stream into ImList'], ['Q5', 4, 'T6', 'issorted'], ['Q6', 4, 'T3', 'playGame'], ['Q7', 4, 'T11', 'test'], ['Q8', 4, 'T4', 'Either methods'], ['Q9', 5, 'T10', 'Task']],
+    '2526S1': [['Q1', 3, 'T1', 'Order'], ['Q2', 4, 'T1', 'InTransit'], ['Q3', 3, 'T2', 'Shipped'], ['Q4', 2, 'T11', 'view'], ['Q5', 2, 'T3', 'using view'], ['Q6', 4, 'T2', 'invalid instantiation'], ['Q7', 2, 'T10', 'thenCombine'], ['Q8', 4, 'T9', 'curried reduce'], ['Q9', 2, 'T11', 'BiFunction reduce'], ['Q10', 2, 'T5', 'Either map'], ['Q11', 4, 'T5', 'Either flatMap'], ['Q12', 2, 'T5', 'Try map'], ['Q13', 3, 'T5', 'Try flatMap'], ['Q14', 3, 'T9', 'right subtraction']],
+    '2526S2': [['Q1', 2, 'T6', 'generic Cell'], ['Q2', 2, 'T8', 'orElse'], ['Q3', 2, 'T13', 'composition law'], ['Q4', 2, 'T7', 'foo output'], ['Q5', 2, 'T13', 'flatMap and map'], ['Q6', 2, 'T9', 'parallel division'], ['Q7', 2, 'T4', 'undisciplined Optional'], ['Q8', 2, 'T5', 'Log'], ['Q9', 2, 'T8', 'Lazy output'], ['Q10', 2, 'T13', 'left identity'], ['Q11', 2, 'T10', 'possible output'], ['Q12', 2, 'T13', 'is-a, has-a'], ['Q13', 2, 'T13', 'abstract class or interface'], ['Q14', 2, 'T7', 'equals'], ['Q15', 2, 'T4', 'declarative version'], ['Q16', 3, 'T3', 'delayed flights'], ['Q17', 5, 'T3', 'average fares'], ['Q18', 4, 'T4', 'most expensive delayed'], ['Q19', 4, 'T1', 'Person'], ['Q20', 3, 'T2', 'Introvert'], ['Q21', 5, 'T1', 'Extrovert'], ['Q22', 5, 'T12', 'hasCycle'], ['Q23', 4, 'T12', 'pushAll'], ['Q24', 3, 'T12', 'reverse'], ['Q25', 5, 'T12', 'map'], ['Q26', 5, 'T12', 'fold'], ['Q27', 4, 'T12', 'contains']],
+    'Mini paper': [['A1', 2, 'T7', 'dispatch'], ['A2', 2, 'T8', 'laziness'], ['A3', 2, 'T6', 'signature'], ['A4', 2, 'T9', 'parallel reduce'], ['A5', 2, 'T5', 'Try'], ['A6', 2, 'T10', 'timing'], ['A7', 2, 'T11', 'closures'], ['A8', 2, 'T13', 'laws'], ['B1', 6, 'T2', 'rooms'], ['B2', 6, 'T3', 'trips'], ['B3', 6, 'T5', 'Cost context'], ['B4', 6, 'T12', 'Chain']]
+  },
   mcq: {
     '2425S2': {
       note: 'Open your 2425S2 PDF, answer Section A, then mark. Explanations are mine; each answer was checked by running the code where it can run. Questions unlock on the day they are taught; attempt earlier ones only for a diagnostic.',

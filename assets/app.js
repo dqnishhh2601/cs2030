@@ -8,7 +8,7 @@
   const KEY = 'cs2030.progress.v1';
 
   /* ---------- storage (localStorage with in-memory fallback) ---------- */
-  const blank = () => ({ version: 2, created: new Date().toISOString(), days: {}, sections: {}, quiz: {}, ex: {}, check: {}, scores: [], errors: [], revision: {}, diag: null, mock: null });
+  const blank = () => ({ version: 2, created: new Date().toISOString(), days: {}, sections: {}, quiz: {}, ex: {}, check: {}, scores: [], errors: [], revision: {}, diag: null, mock: null, unlocked: {}, sheets: {} });
   let mem = null;
   // v1 → v2: the 30 days were re-sequenced, so old day statuses are kept aside (not lost);
   // quiz, exercise, score, error-log and concept data carry over unchanged.
@@ -19,7 +19,7 @@
       o.version = 2;
       o.migratedNotice = true;
     }
-    o.sections = o.sections || {};
+    o.sections = o.sections || {}; o.unlocked = o.unlocked || {}; o.sheets = o.sheets || {};
     return o;
   }
   function load() {
@@ -118,12 +118,56 @@
       case 'exercise': return exerciseBlock(b, ctx);
       case 'checklist': return checklistBlock(b, ctx);
       case 'explain': return explainBlock(b);
+      case 'scoresheet': return scoresheetBlock(b);
+      case 'readiness': return readinessBlock(b);
       case 'trace': return traceBlock(b);
       case 'recall': return h('<div class="note recall"><span class="nt">Recall' + (b.day ? ' · Day ' + b.day : '') + '</span>' + b.html + (b.day ? ' <a href="#/day/' + b.day + (b.sec ? '?s=' + b.sec : '') + '">Review Day ' + b.day + (b.sec ? ', section ' + b.sec : '') + ' →</a>' : '') + '</div>');
       case 'going': { const el = h('<details class="going"><summary><span class="pill">Going further</span> ' + esc(b.title) + '</summary><div class="gobody"></div></details>').firstElementChild; el.querySelector('.gobody').appendChild(renderBlocks(b.blocks || [])); return el; }
       case 'stages': return h('<div class="stagebar" aria-label="Teaching stages in this section">' + b.items.map((x) => '<span>' + esc(x) + '</span>').join('<i>›</i>') + '</div>');
       default: return h('<p class="muted">[unknown block ' + esc(b.type) + ']</p>');
     }
+  }
+  /* ---------- mark sheets for the timed papers ---------- */
+  const topicOf = (id) => X.types.find((t) => t.id === id) || { name: id, days: [] };
+  function sheetTotals(paper, rows) {
+    const got = S().sheets[paper] || {}; let sum = 0, max = 0, filled = 0; const by = {};
+    rows.forEach(([q, m, t]) => { max += m; const v = got[q]; if (v === undefined || v === null) return; filled++; sum += v; const k = (by[t] = by[t] || { got: 0, max: 0, qs: [] }); k.got += v; k.max += m; if (v < m) k.qs.push(q); });
+    return { sum, max, filled, by };
+  }
+  const dayLinks = (days) => days.map((d) => '<a href="#/day/' + d + '">Day ' + d + '</a>').join(', ');
+  function scoresheetBlock(b) {
+    b = Object.assign({ rows: X.sheets[b.paper] }, b);
+    const el = h('<div class="card marksheet"><div class="eyebrow">Mark sheet · ' + esc(b.paper) + '</div><h3>' + esc(b.title || 'Enter your marks') + '</h3><p class="small muted">Half marks are allowed. Everything is saved on this device.</p><div class="shrows">' +
+      b.rows.map(([q, m, t, label]) => '<label class="shrow"><span><b>' + esc(q) + '</b> ' + esc(label) + '</span><span class="shin"><input type="number" inputmode="decimal" min="0" max="' + m + '" step="0.5" data-q="' + esc(q) + '" data-m="' + m + '" aria-label="Marks for ' + esc(q) + '"> / ' + m + '</span></label>').join('') +
+      '</div><div class="shres" aria-live="polite"></div><div class="btn-row"><button type="button" class="btn-primary" data-savesheet>Save as mock result</button></div></div>').firstElementChild;
+    const got = S().sheets[b.paper] = S().sheets[b.paper] || {};
+    const upd = () => {
+      const t = sheetTotals(b.paper, b.rows); const weak = Object.entries(t.by).filter(([, v]) => v.got < v.max).sort((x, y) => (y[1].max - y[1].got) - (x[1].max - x[1].got));
+      el.querySelector('.shres').innerHTML = '<p><b>Total: ' + t.sum + ' / ' + t.max + '</b>' + (t.filled < b.rows.length ? ' <span class="muted small">(' + t.filled + ' of ' + b.rows.length + ' questions marked)</span>' : ' <span class="muted small">(' + Math.round(t.sum / t.max * 100) + '%)</span>') + '</p>' +
+        (weak.length ? '<p class="small"><b>Where the marks went, largest loss first</b></p><ul class="obj small">' + weak.map(([k, v]) => '<li><b>' + esc(topicOf(k).name) + '</b>: lost ' + (v.max - v.got) + ' (' + v.qs.map(esc).join(', ') + '). Repair: ' + dayLinks(topicOf(k).days) + '</li>').join('') + '</ul>' : '');
+    };
+    el.querySelectorAll('input').forEach((i) => {
+      if (got[i.dataset.q] !== undefined && got[i.dataset.q] !== null) i.value = got[i.dataset.q];
+      i.oninput = () => { if (i.value === '') delete got[i.dataset.q]; else { const v = Math.min(+i.dataset.m, Math.max(0, +i.value || 0)); got[i.dataset.q] = v; if (+i.value !== v) i.value = v; } save(); upd(); };
+    });
+    el.querySelector('[data-savesheet]').onclick = () => {
+      const t = sheetTotals(b.paper, b.rows); if (t.filled < b.rows.length && !confirm('Only ' + t.filled + ' of ' + b.rows.length + ' questions have a mark. Count the rest as 0?')) return;
+      const label = 'Mock ' + b.paper + ' (mark sheet)'; const s = S(); s.scores = s.scores.filter((r) => r.label !== label);
+      s.scores.push({ date: new Date().toISOString(), label: label, score: t.sum, max: t.max }); save(); toast('Saved: ' + t.sum + '/' + t.max);
+    };
+    upd(); return el;
+  }
+  function readinessBlock(b) {
+    const el = h('<div class="card marksheet"><div class="eyebrow">Your readiness report</div><h3>Your papers, by question type</h3><div class="rdy"></div></div>').firstElementChild;
+    const all = {}; const totals = [];
+    b.papers.forEach((p) => { const t = sheetTotals(p, X.sheets[p]); totals.push([p, t]); Object.entries(t.by).forEach(([k, v]) => { const a = (all[k] = all[k] || { got: 0, max: 0 }); a.got += v.got; a.max += v.max; }); });
+    const box = el.querySelector('.rdy');
+    if (!totals.some(([, t]) => t.filled)) { box.innerHTML = '<p>No mark sheet has been filled in yet. Complete the sheets at the end of ' + dayLinks([27, 28, 29]) + ', then return here.</p>'; return el; }
+    const rows = Object.entries(all).map(([k, v]) => ({ k, pc: Math.round(v.got / v.max * 100), v })).sort((x, y) => x.pc - y.pc);
+    const band = (pc) => (pc >= 75 ? ['done', 'secure'] : pc >= 50 ? ['prog', 'developing'] : ['rev', 'repair first']);
+    box.innerHTML = '<ul class="obj">' + totals.map(([p, t]) => '<li>' + esc(p) + ': ' + (t.filled ? '<b>' + t.sum + ' / ' + t.max + '</b> (' + Math.round(t.sum / t.max * 100) + '%)' : 'not marked yet') + '</li>').join('') + '</ul><div class="tablewrap"><table><thead><tr><th>Question type</th><th>Marks</th><th>Status</th></tr></thead><tbody>' +
+      rows.map((r) => '<tr><td>' + esc(topicOf(r.k).name) + '<br><span class="small">Days ' + topicOf(r.k).days.map((d) => '<a href="#/day/' + d + '">' + d + '</a>').join(', ') + '</span></td><td class="nw">' + r.v.got + ' / ' + r.v.max + '<br><span class="small muted">' + r.pc + '%</span></td><td><span class="pill ' + band(r.pc)[0] + '">' + band(r.pc)[1] + '</span></td></tr>').join('') + '</tbody></table></div><p class="small muted">A type with few marks is a small sample: one unlucky question can move it a whole band.</p>';
+    return el;
   }
   function stepsBlock(b) {
     const el = h('<div class="steps card"><div class="eyebrow">Worked example</div><h3>' + esc(b.title) + '</h3>' + (b.intro ? '<p>' + b.intro + '</p>' : '') +
@@ -339,6 +383,12 @@
       const det = h('<details class="sec" id="sec' + (i + 1) + '"' + (open ? ' open' : '') + '><summary><span><span class="secno">' + (i + 1) + '</span>' + esc(sec.title) + '</span><span class="sumr">' + (sec.mins ? '<span class="pill">' + sec.mins + ' min</span>' : '') + (opts.track ? '<span class="tick" aria-hidden="true"></span>' : '') + '</span></summary><div class="body"></div></details>').firstElementChild;
       const body = det.querySelector('.body');
       if (sec.stages) body.appendChild(renderBlock({ type: 'stages', items: sec.stages }));
+      const lockId = 'd' + opts.key + (sec.lockId || '');
+      if (sec.lock && opts.track && !S().unlocked[lockId]) {
+        const lk = h('<div class="note warn lock"><span class="nt">Locked until you have finished</span><p>' + sec.lock + '</p><div class="btn-row"><button type="button" class="btn-primary">I have finished the paper. Unlock</button></div></div>').firstElementChild;
+        lk.querySelector('button').onclick = () => { if (confirm('Unlock the solutions? You can sit this paper unseen only once.')) { S().unlocked[lockId] = true; save(); viewDay(opts.key, i + 1); } };
+        body.appendChild(lk); app.appendChild(det); return;
+      }
       body.appendChild(renderBlocks(sec.blocks));
       if (opts.track) {
         const btn = h('<div class="secdone"><button type="button">' + (doneArr[i] ? '✓ Section done' : 'I\'ve worked through this section') + '</button></div>').firstElementChild;
@@ -440,7 +490,7 @@
       return;
     }
     const end = m.start + m.mins * 60000;
-    app.innerHTML = '<p><a href="#/exams">← Exams</a></p><h1>Mock: ' + esc(m.paper) + '</h1><div class="card"><div class="timer" id="tm">--:--</div><div class="bar"><span id="tb" style="width:0"></span></div><p class="small muted" style="text-align:center">Finish at ' + new Date(end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</p></div><div class="card"><h3>Record your result</h3><p class="small muted">Mark against the solutions provided in chat after you submit your answers to me.</p><label>Score<input id="sc" type="number" inputmode="numeric"></label><br><label>Out of<input id="mx" type="number" inputmode="numeric" value="' + ((X.papers.find((p) => p.id === m.paper) || {}).marksNum || 40) + '"></label><div class="btn-row"><button type="button" class="btn-primary" id="fin">Save &amp; finish</button><button type="button" id="ab">Abandon</button></div></div>';
+    app.innerHTML = '<p><a href="#/exams">← Exams</a></p><h1>Mock: ' + esc(m.paper) + '</h1><div class="card"><div class="timer" id="tm">--:--</div><div class="bar"><span id="tb" style="width:0"></span></div><p class="small muted" style="text-align:center">Finish at ' + new Date(end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</p></div><div class="card"><h3>Record your result</h3><p class="small muted">For a paper reserved for Days 27–29, open that day afterwards: it has worked solutions and a mark sheet that finds your weak topics.</p><label>Score<input id="sc" type="number" inputmode="numeric"></label><br><label>Out of<input id="mx" type="number" inputmode="numeric" value="' + ((X.papers.find((p) => p.id === m.paper) || {}).marksNum || 40) + '"></label><div class="btn-row"><button type="button" class="btn-primary" id="fin">Save &amp; finish</button><button type="button" id="ab">Abandon</button></div></div>';
     const upd = () => { const left = Math.max(0, end - Date.now()); const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000); const el = document.getElementById('tm'); if (!el) { clearInterval(tick); return; } el.textContent = String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0'); document.getElementById('tb').style.width = (100 - (left / (m.mins * 60000)) * 100) + '%'; if (left === 0) el.textContent = 'Time!'; };
     upd(); tick = setInterval(upd, 1000);
     app.querySelector('#fin').onclick = () => { const sc = +app.querySelector('#sc').value, mx = +app.querySelector('#mx').value; if (!mx) return toast('Enter the maximum'); s.scores.push({ date: new Date().toISOString(), label: 'Mock ' + m.paper + ' (' + Math.round((Date.now() - m.start) / 60000) + ' min)', score: sc, max: mx }); s.mock = null; save(); toast('Saved'); location.hash = '#/progress'; };
@@ -490,7 +540,7 @@
   }
   function readinessEstimate() {
     const s = S(); const mocks = s.scores.filter((r) => /^Mock/.test(r.label));
-    if (!mocks.length) return { label: 'n/a', text: 'Not enough evidence yet. Readiness is only estimated from timed full papers (Days 26, 28, 29), not from completed days. Until then, use concept accuracy and checkpoint scores.' };
+    if (!mocks.length) return { label: 'n/a', text: 'Not enough evidence yet. Readiness is only estimated from timed full papers (Days 27, 28, 29), not from completed days. Until then, use concept accuracy and checkpoint scores.' };
     const last = mocks.slice(-2); const avg = Math.round(last.reduce((a, r) => a + r.score / r.max, 0) / last.length * 100);
     const band = avg >= 75 ? 'Strong' : avg >= 55 ? 'Developing' : 'Not yet';
     return { label: avg + '%', text: band + ' — average of your last ' + last.length + ' timed mock(s) is ' + avg + '%. Treat this as ±10 points: one paper is a small sample, and the April 2027 paper may follow either lecturer\'s style.' };
