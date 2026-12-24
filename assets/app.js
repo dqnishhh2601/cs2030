@@ -255,6 +255,7 @@
   G.entries.forEach((e) => { [e.term].concat(e.aliases || []).forEach((t) => (gIndex[gKey(t)] = e)); });
   function linkTerms(root) {
     root.querySelectorAll('g').forEach((g) => {
+      if (g.closest('svg')) return; // SVG groups are not glossary terms
       const key = gKey(g.getAttribute('t') || g.textContent);
       const e = gIndex[key];
       const b = document.createElement('button');
@@ -538,7 +539,7 @@
     const tbl = (t) => '<div class="tablewrap"><table><thead><tr>' + t.head.map((x) => '<th>' + x + '</th>').join('') + '</tr></thead><tbody>' + t.rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
     const built = C.days.filter((d) => d.deep).map((d) => d.day);
     app.innerHTML = '<p><a href="#/plan">← Plan</a></p><h1>Course map</h1><p class="muted">' + M.intro + '</p>' +
-      '<div class="card"><h3>Build status</h3><p>Full-depth lessons written so far: <b>' + built.length + ' of 26</b> teaching days (Days ' + built.join(', ') + '). Days 27–30 are timed papers and need no lesson. Days not yet rewritten show their full plan and a link to the older brief lesson.</p><div class="bar"><span style="width:' + (built.length / 26 * 100) + '%"></span></div></div>' +
+      '<div class="card"><h3>Build status</h3><p>Full-depth lessons written so far: <b>' + built.length + ' of 30</b> days (Days 1–' + built.length + ').' + (built.length < 30 ? ' Days not yet rewritten show their full plan and a link to the older brief lesson.' : ' Every day of the plan is written.') + '</p><div class="bar"><span style="width:' + (built.length / 30 * 100) + '%"></span></div></div>' +
       '<h2>1. Audit of version 1</h2>' + tbl(M.audit) +
       '<h2>2. Your CS2030 ZIP: inventory</h2><p class="small muted">' + M.inventory.note + '</p>' + tbl(M.inventory) +
       '<h2>3. Syllabus coverage matrix</h2>' + tbl(M.coverage) +

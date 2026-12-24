@@ -232,3 +232,7 @@ details.going>summary{cursor:pointer;padding:.5rem 0;font-weight:700}
 .xl.on{background:rgba(125,211,192,.26)!important;border-left-color:#7dd3c0!important}
 .lprog{position:static}
 @media (min-width:860px){.lprog{position:sticky}}
+/* long inline code wraps; plain <pre> samples inside questions scroll */
+#app :not(pre):not(.xl):not(.tl)>code{overflow-wrap:anywhere}
+.xl code,.tl code{overflow-wrap:normal!important}
+.q pre:not(.code),.body p pre{overflow-x:auto;max-width:100%;background:var(--surface2);border-radius:10px;padding:.6rem .75rem;font:13px/1.55 var(--mono);margin:.5rem 0}

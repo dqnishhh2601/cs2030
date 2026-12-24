@@ -27,13 +27,12 @@ Upload the whole unzipped folder again (Add file → Upload files, drag everythi
 Version 2 adds new files and folders: `sw.js`, `data/glossary.js`, `data/coursemap.js`, `data/lessons/` (new lessons) and `data/lessons-v1/` (the old lessons, kept as an archive).
 The old `data/lessons/day09.js` … `day18.js` already in your repo are not used by version 2 and can stay; they are harmless. If you want a clean repo, delete the old `data/lessons` folder on GitHub before uploading.
 
-## Version 2 build record (17 Dec 2026)
+## Version 2 build record
 
 | Stage | Days | Status |
 |---|---|---|
 | 1 Fundamentals | 1–6 | Full-depth lessons written; all code run in Java 21 |
-| 2 Lectures 1–6 | 7–8 | Full-depth lessons written; all code run in Java 21 |
-| 2 Lectures 1–6 | 9–19 | Plan only; links to the old brief lessons. Next build stage |
+| 2 Lectures 1–6 | 7–19 | Full-depth lessons written; all code run in Java 21 |
 | 3 Lectures 7–11 + integration | 20–26 | Plan only; links to old lessons where they exist |
 | 4 Mocks | 27–30 | Timed papers; no lesson needed |
 
