@@ -8,11 +8,23 @@
   const KEY = 'cs2030.progress.v1';
 
   /* ---------- storage (localStorage with in-memory fallback) ---------- */
-  const blank = () => ({ version: 1, created: new Date().toISOString(), days: {}, quiz: {}, ex: {}, check: {}, scores: [], errors: [], revision: {}, diag: null, mock: null });
+  const blank = () => ({ version: 2, created: new Date().toISOString(), days: {}, sections: {}, quiz: {}, ex: {}, check: {}, scores: [], errors: [], revision: {}, diag: null, mock: null });
   let mem = null;
+  // v1 → v2: the 30 days were re-sequenced, so old day statuses are kept aside (not lost);
+  // quiz, exercise, score, error-log and concept data carry over unchanged.
+  function migrate(o) {
+    if (!o.version || o.version < 2) {
+      o.legacyDays = o.days || {};
+      o.days = {};
+      o.version = 2;
+      o.migratedNotice = true;
+    }
+    o.sections = o.sections || {};
+    return o;
+  }
   function load() {
     if (mem) return mem;
-    try { const raw = localStorage.getItem(KEY); mem = raw ? Object.assign(blank(), JSON.parse(raw)) : blank(); }
+    try { const raw = localStorage.getItem(KEY); mem = raw ? migrate(Object.assign(blank(), { version: 1 }, JSON.parse(raw))) : blank(); }
     catch (e) { mem = blank(); }
     return mem;
   }
@@ -105,6 +117,11 @@
       case 'predict': return predictBlock(b, ctx);
       case 'exercise': return exerciseBlock(b, ctx);
       case 'checklist': return checklistBlock(b, ctx);
+      case 'explain': return explainBlock(b);
+      case 'trace': return traceBlock(b);
+      case 'recall': return h('<div class="note recall"><span class="nt">Recall' + (b.day ? ' · Day ' + b.day : '') + '</span>' + b.html + (b.day ? ' <a href="#/day/' + b.day + (b.sec ? '?s=' + b.sec : '') + '">Review Day ' + b.day + (b.sec ? ', section ' + b.sec : '') + ' →</a>' : '') + '</div>');
+      case 'going': { const el = h('<details class="going"><summary><span class="pill">Going further</span> ' + esc(b.title) + '</summary><div class="gobody"></div></details>').firstElementChild; el.querySelector('.gobody').appendChild(renderBlocks(b.blocks || [])); return el; }
+      case 'stages': return h('<div class="stagebar" aria-label="Teaching stages in this section">' + b.items.map((x) => '<span>' + esc(x) + '</span>').join('<i>›</i>') + '</div>');
       default: return h('<p class="muted">[unknown block ' + esc(b.type) + ']</p>');
     }
   }
@@ -148,7 +165,9 @@
   }
   function exerciseBlock(b) {
     const st = S().ex[b.id] || {};
-    const el = h('<div class="quiz"><div class="qh"><span class="level l' + b.level + '">L' + b.level + ' ' + ['', 'Recognition', 'Guided', 'Independent', 'Exam transfer'][b.level] + '</span>' + esc(b.title) + '</div><div class="q">' + b.prompt + '</div>' + (b.code ? codeBlock(b.code, b.lang || 'java') : '') +
+    const diff = ['', 'Beginner', 'Beginner', 'Intermediate', 'Exam level'][b.level];
+    const kind = b.kind ? '<span class="pill">' + esc(b.kind) + '</span> ' : '';
+    const el = h('<div class="quiz"><div class="qh"><span class="level l' + b.level + '">' + diff + ' · ' + ['', 'Recognition', 'Guided', 'Independent', 'Exam transfer'][b.level] + '</span>' + kind + esc(b.title) + '</div><div class="q">' + b.prompt + '</div>' + (b.code ? codeBlock(b.code, b.lang || 'java') : '') +
       '<div class="hints"></div><div class="btn-row">' + (b.hints && b.hints.length ? '<button type="button" data-hint>Hint 1 of ' + b.hints.length + '</button>' : '') + (b.solution ? '<button type="button" data-sol>Show solution</button>' : '') +
       '<button type="button" data-done class="' + (st.done ? 'btn-primary' : '') + '">' + (st.done ? '✓ Done' : 'Mark done') + '</button></div><div class="sol"></div></div>').firstElementChild;
     let hi = 0;
@@ -156,9 +175,9 @@
     if (hb) hb.onclick = () => { if (hi < b.hints.length) { el.querySelector('.hints').insertAdjacentHTML('beforeend', '<div class="hint"><b>Hint ' + (hi + 1) + ':</b> ' + b.hints[hi] + '</div>'); hi++; } if (hi >= b.hints.length) { hb.disabled = true; hb.textContent = 'No more hints'; } else hb.textContent = 'Hint ' + (hi + 1) + ' of ' + b.hints.length; const s = S(); s.ex[b.id] = Object.assign(s.ex[b.id] || {}, { hints: Math.max(hi, (s.ex[b.id] || {}).hints || 0) }); save(); };
     const sb = el.querySelector('[data-sol]');
     if (sb) sb.onclick = () => {
-      if (!el.dataset.confirmed && !confirm('Have you made a real attempt first? Seeing the solution early weakens practice.')) return;
-      el.dataset.confirmed = 1;
-      el.querySelector('.sol').innerHTML = '<div class="feedback"><b>Solution</b>' + codeBlock(b.solution, b.solLang || 'java') + (b.explain || '') + '</div>';
+      if (!el.dataset.confirmed) { el.dataset.confirmed = 1; sb.textContent = 'Attempted it? Tap again to show'; sb.classList.add('btn-primary'); return; }
+      sb.textContent = 'Solution shown'; sb.disabled = true;
+      el.querySelector('.sol').innerHTML = '<div class="feedback"><b>Solution</b>' + codeBlock(b.solution, b.solLang || 'java') + (b.explain ? '<div class="solx">' + b.explain + '</div>' : '') + '</div>'; linkTerms(el.querySelector('.sol'));
       const s = S(); s.ex[b.id] = Object.assign(s.ex[b.id] || {}, { sawSolution: true }); save();
     };
     el.querySelector('[data-done]').onclick = (e) => { const s = S(); s.ex[b.id] = Object.assign(s.ex[b.id] || {}, { done: !((s.ex[b.id] || {}).done) }); save(); e.target.classList.toggle('btn-primary', s.ex[b.id].done); e.target.textContent = s.ex[b.id].done ? '✓ Done' : 'Mark done'; };
@@ -173,14 +192,97 @@
     return el;
   }
 
+  /* ---------- tap-a-line code explainer ----------
+     b.code: source; b.notes: { "1": "html", "3-5": "html" } keyed by 1-based line or range. */
+  function explainBlock(b) {
+    const lines = b.code.split('\n');
+    const map = {};
+    Object.entries(b.notes || {}).forEach(([k, v]) => { const [a, z] = k.split('-').map(Number); for (let i = a; i <= (z || a); i++) map[i] = { key: k, html: v }; });
+    const rows = lines.map((ln, i) => { const n = i + 1, has = !!map[n]; return '<button type="button" class="xl' + (has ? ' has' : '') + '" data-n="' + n + '"' + (has ? '' : ' tabindex="-1"') + '><span class="ln">' + n + '</span><code>' + (hlJava(ln) || ' ') + '</code></button>'; }).join('');
+    const el = h('<div class="explain"><div class="codebar"><span>' + esc(b.title || 'Tap a highlighted line') + '</span><span><button type="button" data-allx>Explain all</button></span></div><div class="xlines">' + rows + '</div><div class="xnote" aria-live="polite"><span class="muted small">Tap any highlighted line to see what it does and why it is there.</span></div><div class="xall" hidden></div></div>').firstElementChild;
+    const note = el.querySelector('.xnote');
+    el.querySelectorAll('.xl.has').forEach((btn) => (btn.onclick = () => {
+      const m = map[+btn.dataset.n];
+      el.querySelectorAll('.xl').forEach((x) => x.classList.toggle('on', !!(map[+x.dataset.n] && map[+x.dataset.n].key === m.key)));
+      note.innerHTML = '<b>Line ' + m.key + '.</b> ' + m.html;
+      linkTerms(note);
+    }));
+    el.querySelector('[data-allx]').onclick = (e) => {
+      const all = el.querySelector('.xall');
+      if (all.hidden) { all.innerHTML = '<ol class="obj">' + Object.entries(b.notes || {}).map(([k, v]) => '<li><b>Line ' + k + ':</b> ' + v + '</li>').join('') + '</ol>'; linkTerms(all); all.hidden = false; e.target.textContent = 'Hide list'; }
+      else { all.hidden = true; e.target.textContent = 'Explain all'; }
+    };
+    return el;
+  }
+
+  /* ---------- step-through execution tracer ----------
+     b.code; b.steps: [{ line, note, vars: [[name, value], …] or {frame: [[n,v]]}, heap: [[id, text]], out: 'text so far' }] */
+  function traceBlock(b) {
+    const lines = b.code.split('\n');
+    const el = h('<div class="trace"><div class="codebar"><span>' + esc(b.title || 'Step through the execution') + '</span><span class="tcount"></span></div>' +
+      '<div class="tcode">' + lines.map((ln, i) => '<div class="tl" data-n="' + (i + 1) + '"><span class="ln">' + (i + 1) + '</span><code>' + (hlJava(ln) || ' ') + '</code></div>').join('') + '</div>' +
+      '<div class="tnote" aria-live="polite"></div><div class="tstate"></div>' +
+      '<div class="btn-row tbtns"><button type="button" data-prev>← Back</button><button type="button" class="btn-primary" data-nx>Next step →</button><button type="button" data-rs>Restart</button></div></div>').firstElementChild;
+    let i = 0;
+    const frames = (v) => Array.isArray(v) ? [{ name: 'variables', vars: v }] : Object.entries(v || {}).map(([name, vars]) => ({ name, vars }));
+    const draw = () => {
+      const st = b.steps[i];
+      el.querySelectorAll('.tl').forEach((x) => x.classList.toggle('on', +x.dataset.n === st.line));
+      const cur = el.querySelector('.tl.on'); if (cur && cur.scrollIntoView && i > 0) cur.scrollIntoView({ block: 'nearest' });
+      el.querySelector('.tcount').textContent = 'Step ' + (i + 1) + ' / ' + b.steps.length;
+      el.querySelector('.tnote').innerHTML = st.note || '';
+      linkTerms(el.querySelector('.tnote'));
+      const fr = frames(st.vars);
+      const varsHTML = fr.length ? fr.map((f) => '<div class="frame"><div class="fname">' + esc(f.name) + '</div>' + (f.vars.length ? '<table>' + f.vars.map(([n, v]) => '<tr><td><code>' + esc(n) + '</code></td><td><code>' + esc(v) + '</code></td></tr>').join('') + '</table>' : '<div class="muted small">(empty)</div>') + '</div>').join('') : '<div class="muted small">No variables yet.</div>';
+      const heapHTML = st.heap && st.heap.length ? '<div class="frame heap"><div class="fname">objects (heap)</div><table>' + st.heap.map(([id, t]) => '<tr><td><code>' + esc(id) + '</code></td><td><code>' + esc(t) + '</code></td></tr>').join('') + '</table></div>' : '';
+      const outHTML = '<div class="frame out"><div class="fname">output</div><pre>' + (st.out ? esc(st.out) : '<span class="muted">(nothing printed yet)</span>') + '</pre></div>';
+      el.querySelector('.tstate').innerHTML = '<div class="frames">' + varsHTML + heapHTML + '</div>' + outHTML;
+      el.querySelector('[data-prev]').disabled = i === 0;
+      el.querySelector('[data-nx]').disabled = i === b.steps.length - 1;
+      el.querySelector('[data-nx]').textContent = i === b.steps.length - 1 ? 'Finished' : 'Next step →';
+    };
+    el.querySelector('[data-prev]').onclick = () => { if (i > 0) { i--; draw(); } };
+    el.querySelector('[data-nx]').onclick = () => { if (i < b.steps.length - 1) { i++; draw(); } };
+    el.querySelector('[data-rs]').onclick = () => { i = 0; draw(); };
+    draw();
+    return el;
+  }
+
+  /* ---------- glossary: <g>term</g> in any lesson HTML becomes a tappable definition ---------- */
+  const G = window.GLOSSARY || { entries: [] };
+  const gKey = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const gIndex = {};
+  G.entries.forEach((e) => { [e.term].concat(e.aliases || []).forEach((t) => (gIndex[gKey(t)] = e)); });
+  function linkTerms(root) {
+    root.querySelectorAll('g').forEach((g) => {
+      const key = gKey(g.getAttribute('t') || g.textContent);
+      const e = gIndex[key];
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'gl' + (e ? '' : ' missing'); b.textContent = g.textContent;
+      if (e) b.dataset.term = e.term;
+      g.replaceWith(b);
+    });
+  }
+  function showTerm(term) {
+    const e = G.entries.find((x) => x.term === term); if (!e) return;
+    closeSheet();
+    const sh = h('<div class="sheet" role="dialog" aria-label="Definition of ' + esc(e.term) + '"><div class="sheetbody"><div class="eyebrow">Glossary</div><h3>' + esc(e.term) + '</h3><p>' + e.short + '</p>' + (e.example ? codeBlock(e.example, e.lang || 'java') : '') + (e.more ? '<p class="small">' + e.more + '</p>' : '') + '<div class="btn-row">' + (e.day ? '<a class="btn btn-small" href="#/day/' + e.day + '">Taught on Day ' + e.day + '</a>' : '') + '<a class="btn btn-small" href="#/glossary?q=' + encodeURIComponent(e.term) + '">Open glossary</a><button type="button" class="btn-small btn-primary" data-close>Close</button></div></div></div>').firstElementChild;
+    document.body.appendChild(sh);
+    linkTerms(sh);
+    sh.addEventListener('click', (ev) => { if (ev.target === sh || ev.target.closest('[data-close]') || ev.target.closest('a')) closeSheet(); });
+  }
+  function closeSheet() { document.querySelectorAll('.sheet').forEach((x) => x.remove()); }
+  document.addEventListener('click', (e) => { const b = e.target.closest('button.gl[data-term]'); if (b) { e.preventDefault(); showTerm(b.dataset.term); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
   /* ---------- views ---------- */
   function setNav(name) { document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === name)); }
   function phaseOf(n) { return C.phases.find((p) => n >= p.from && n <= p.to); }
   function roadmapHTML() {
     const cur = currentDay();
-    return C.phases.map((p) => '<div class="phase-label">Phase ' + p.id + ' · ' + esc(p.title) + ' (Days ' + p.from + '–' + p.to + ')</div><div class="roadmap">' +
+    return C.phases.map((p) => '<div class="phase-label">Stage ' + p.id + ' · ' + esc(p.title) + ' (Days ' + p.from + '–' + p.to + ')</div><div class="roadmap">' +
       C.days.filter((d) => d.day >= p.from && d.day <= p.to).map((d) => { const st = statusOf(d.day); return '<a href="#/day/' + d.day + '" class="' + (st !== 'todo' ? st : '') + (d.day === cur ? ' current' : '') + '" aria-label="Day ' + d.day + ': ' + esc(d.title) + ' (' + st + ')">' + d.day + (d.ready ? '<span class="dot" title="Lesson content ready"></span>' : '') + '</a>'; }).join('') + '</div>').join('') +
-      '<div class="legend"><span><i style="background:var(--surface2)"></i>Not started</span><span><i style="background:var(--prog)"></i>In progress</span><span><i style="background:var(--done)"></i>Done</span><span><i style="background:var(--rev)"></i>Needs revision</span><span><i style="background:var(--accent);border-radius:50%"></i>Full lesson ready</span></div>';
+      '<div class="legend"><span><i style="background:var(--surface2)"></i>Not started</span><span><i style="background:var(--prog)"></i>In progress</span><span><i style="background:var(--done)"></i>Done</span><span><i style="background:var(--rev)"></i>Needs revision</span><span><i style="background:var(--accent);border-radius:50%"></i>Full-depth lesson written</span></div>';
   }
   function viewHome() {
     setNav('home');
@@ -190,34 +292,65 @@
     const recent = s.scores.slice(-3).reverse();
     const upcoming = C.days.filter((d) => d.day > cur.day).slice(0, 2);
     app.innerHTML = '' +
-      '<div class="card hero"><div class="eyebrow">Day ' + cur.day + ' of 30 · Phase ' + phaseOf(cur.day).id + '</div><h2>' + esc(cur.title) + '</h2><p class="muted small">' + esc(cur.topics.slice(0, 3).join(' · ')) + '</p><div class="bar" role="progressbar" aria-valuenow="' + p + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + p + '%"></span></div><p class="small">' + p + '% complete · ~' + hoursLeft() + ' h of study left</p><div class="btn-row"><a class="btn btn-primary" href="#/day/' + cur.day + '">' + (statusOf(cur.day) === 'prog' ? 'Continue' : 'Start') + ' Day ' + cur.day + '</a>' + (!s.diag ? '<a class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.6)" href="#/diagnostic">Take diagnostic</a>' : '') + '</div></div>' +
+      (s.migratedNotice ? '<div class="note warn" id="mig"><span class="nt">The curriculum has been rebuilt</span><p>The 30 days now follow your lecture order and start from fundamentals, so day numbers have changed. Your quiz answers, exercises, scores, error log and concept accuracy are all kept. Please re-mark the days you have completed. <button type="button" class="btn-small" id="migok">OK</button></p></div>' : '') + '<div class="card hero"><div class="eyebrow">Day ' + cur.day + ' of 30 · Stage ' + phaseOf(cur.day).id + '</div><h2>' + esc(cur.title) + '</h2><p class="muted small">' + esc(cur.topics.slice(0, 3).join(' · ')) + '</p><div class="bar" role="progressbar" aria-valuenow="' + p + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + p + '%"></span></div><p class="small">' + p + '% complete · ~' + hoursLeft() + ' h of study left</p><div class="btn-row"><a class="btn btn-primary" href="#/day/' + cur.day + '">' + (statusOf(cur.day) === 'prog' ? 'Continue' : 'Start') + ' Day ' + cur.day + '</a>' + (!s.diag ? '<a class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.6)" href="#/diagnostic">Take diagnostic</a>' : '') + '</div></div>' +
       '<div class="grid2"><div class="stat"><div class="v">' + C.days.filter((d) => statusOf(d.day) === 'done').length + '/30</div><div class="l">days completed</div></div><div class="stat"><div class="v">' + examCountdown() + '</div><div class="l">days to CS2030 final (27 Apr 2027)</div></div></div>' +
       '<div class="card"><h3>Today\'s objectives</h3><ul class="obj">' + cur.objectives.map((o) => '<li>' + o + '</li>').join('') + '</ul></div>' +
       '<div class="card"><h3>30-day roadmap</h3>' + roadmapHTML() + '</div>' +
       '<div class="card"><h3>Needs revision</h3>' + (weak.length || revDays.length ? '<ul class="obj">' + revDays.map((d) => '<li><a href="#/day/' + d.day + '">Day ' + d.day + ': ' + esc(d.title) + '</a> (marked for revision)</li>').join('') + weak.map(([t, r]) => '<li>' + esc(conceptName(t)) + ' — ' + r.wrong + ' missed, ' + r.right + ' right first time · <a href="#/ref?c=' + encodeURIComponent(t) + '">review</a></li>').join('') + '</ul>' : '<p class="muted small">Nothing flagged yet. Questions you miss on the first try will appear here automatically.</p>') + '</div>' +
-      '<div class="card"><h3>Recent assessments</h3>' + (recent.length ? '<ul class="obj">' + recent.map((r) => '<li>' + esc(r.label) + ': <b>' + r.score + '/' + r.max + '</b> <span class="muted small">' + r.date.slice(0, 10) + '</span></li>').join('') + '</ul>' : '<p class="muted small">No scores yet. Checkpoints and mock papers record scores in Progress.</p>') + '</div>' +
+      '<div class="card"><h3>Recent assessments</h3>' + (recent.length ? '<ul class="obj">' + recent.map((r) => '<li>' + esc(r.label) + ': <b>' + r.score + '/' + r.max + '</b> <span class="muted small">' + String(r.date || '').slice(0, 10) + '</span></li>').join('') + '</ul>' : '<p class="muted small">No scores yet. Checkpoints and mock papers record scores in Progress.</p>') + '</div>' +
       '<div class="card"><h3>Coming up</h3><ul class="obj">' + upcoming.map((d) => '<li><a href="#/day/' + d.day + '">Day ' + d.day + ': ' + esc(d.title) + '</a> <span class="muted small">~' + d.hours + ' h</span></li>').join('') + '</ul></div>' +
       '<p class="foot">Progress is saved in this browser only. Back it up from <a href="#/progress">Progress → Export</a>.</p>';
+    const mok = app.querySelector('#migok'); if (mok) mok.onclick = () => { s.migratedNotice = false; save(); app.querySelector('#mig').remove(); };
   }
   function examCountdown() { const ms = new Date('2027-04-27T09:00:00+08:00') - new Date(); return Math.max(0, Math.ceil(ms / 86400000)); }
   function viewPlan() {
     setNav('plan');
-    app.innerHTML = '<h1>30-day curriculum</h1><p class="muted">' + esc(C.summary) + '</p>' +
+    app.innerHTML = '<h1>30-day curriculum</h1><p class="muted">' + esc(C.summary) + '</p><div class="btn-row"><a class="btn btn-primary" href="#/map">Course map: audit, ZIP inventory, coverage</a><a class="btn" href="#/glossary">Glossary</a></div>' +
       '<div class="card"><dl class="kv"><dt>Budget</dt><dd>' + C.budget + '</dd><dt>Planned</dt><dd>' + C.days.reduce((a, d) => a + d.hours, 0) + ' h over 30 days</dd><dt>Realism</dt><dd>' + C.realism + '</dd></dl></div>' +
-      C.phases.map((p) => '<h2>Phase ' + p.id + ': ' + esc(p.title) + '</h2><p class="muted small">' + esc(p.why) + '</p><ul class="daylist">' +
-        C.days.filter((d) => d.day >= p.from && d.day <= p.to).map((d) => { const st = statusOf(d.day); return '<li><a href="#/day/' + d.day + '"><span class="num ' + st + '">' + d.day + '</span><span><span class="t">' + esc(d.title) + ' ' + (d.ready ? '<span class="pill acc">lesson ready</span>' : '') + (d.checkpoint ? ' <span class="pill">checkpoint</span>' : '') + '</span><span class="s">' + esc(d.topics.join(' · ')) + ' · ~' + d.hours + ' h</span></span></a></li>'; }).join('') + '</ul>').join('') +
+      C.phases.map((p) => '<h2>Stage ' + p.id + ': ' + esc(p.title) + '</h2><p class="muted small">' + esc(p.why) + '</p><ul class="daylist">' +
+        C.days.filter((d) => d.day >= p.from && d.day <= p.to).map((d) => { const st = statusOf(d.day); return '<li><a href="#/day/' + d.day + '"><span class="num ' + st + '">' + d.day + '</span><span><span class="t">' + esc(d.title) + ' ' + (d.deep ? '<span class="pill acc">full lesson</span>' : '<span class="pill">plan only</span>') + (d.lecture && d.lecture !== '—' ? ' <span class="pill">' + esc(d.lecture) + '</span>' : '') + (d.checkpoint ? ' <span class="pill">checkpoint</span>' : '') + '</span><span class="s">' + esc(d.topics.join(' · ')) + ' · ~' + d.hours + ' h</span></span></a></li>'; }).join('') + '</ul>').join('') +
       '<h2>Full schedule table</h2><div class="tablewrap"><table><thead><tr><th>Day</th><th>Topics</th><th>Prerequisites</th><th>Learning objectives</th><th>Practice</th><th>Exam connection</th><th>Hours</th><th>Mastery checkpoint</th></tr></thead><tbody>' +
       C.days.map((d) => '<tr><td><a href="#/day/' + d.day + '">' + d.day + '</a></td><td>' + esc(d.topics.join('; ')) + '</td><td>' + esc(d.prereq.join(', ') || '—') + '</td><td>' + d.objectives.join('<br>') + '</td><td>' + d.practice.join('<br>') + '</td><td>' + (d.exam.join('<br>') || '—') + '</td><td>' + d.hours + '</td><td>' + d.mastery + '</td></tr>').join('') + '</tbody></table></div>';
   }
-  function loadLesson(n) {
-    return new Promise((res) => {
-      if (LESSONS[n]) return res(LESSONS[n]);
-      const d = dayById(n); if (!d || !d.ready) return res(null);
-      const sc = document.createElement('script'); sc.src = 'data/lessons/day' + String(n).padStart(2, '0') + '.js';
-      sc.onload = () => res(LESSONS[n] || null); sc.onerror = () => res(null); document.head.appendChild(sc);
-    });
+  function loadScript(src) {
+    return new Promise((res) => { const sc = document.createElement('script'); sc.src = src; sc.onload = () => res(true); sc.onerror = () => res(false); document.head.appendChild(sc); });
   }
-  async function viewDay(n) {
+  function loadLesson(n) {
+    if (LESSONS[n]) return Promise.resolve(LESSONS[n]);
+    const d = dayById(n); if (!d || !d.deep) return Promise.resolve(null);
+    return loadScript('data/lessons/day' + String(n).padStart(2, '0') + '.js').then(() => LESSONS[n] || null);
+  }
+  const LESSONS_V1 = {};
+  function loadV1(n) {
+    if (LESSONS_V1[n]) return Promise.resolve(LESSONS_V1[n]);
+    const keep = window.registerLesson;
+    window.registerLesson = (k, obj) => { LESSONS_V1[k] = obj; };
+    return loadScript('data/lessons-v1/day' + String(n).padStart(2, '0') + '.js').then(() => { window.registerLesson = keep; return LESSONS_V1[n] || null; });
+  }
+  function renderSections(L, opts) {
+    const total = L.sections.length;
+    const doneArr = opts.track ? (S().sections[opts.key] = S().sections[opts.key] || []) : [];
+    const prog = h('<div class="lprog card"><div class="small"><b class="lpn">0</b> of ' + total + ' sections worked through</div><div class="bar"><span class="lpb" style="width:0"></span></div><div class="lpdots">' + L.sections.map((sec, i) => '<a href="#" data-jump="' + (i + 1) + '" title="' + esc(sec.title) + '">' + (i + 1) + '</a>').join('') + '</div></div>').firstElementChild;
+    const upd = () => { const n = doneArr.filter(Boolean).length; prog.querySelector('.lpn').textContent = n; prog.querySelector('.lpb').style.width = (n / total * 100) + '%'; prog.querySelectorAll('[data-jump]').forEach((a, i) => a.classList.toggle('ok', !!doneArr[i])); };
+    if (opts.track) { app.appendChild(prog); upd(); }
+    L.sections.forEach((sec, i) => {
+      const open = opts.openSec ? opts.openSec === i + 1 : i === 0;
+      const det = h('<details class="sec" id="sec' + (i + 1) + '"' + (open ? ' open' : '') + '><summary><span><span class="secno">' + (i + 1) + '</span>' + esc(sec.title) + '</span><span class="sumr">' + (sec.mins ? '<span class="pill">' + sec.mins + ' min</span>' : '') + (opts.track ? '<span class="tick" aria-hidden="true"></span>' : '') + '</span></summary><div class="body"></div></details>').firstElementChild;
+      const body = det.querySelector('.body');
+      if (sec.stages) body.appendChild(renderBlock({ type: 'stages', items: sec.stages }));
+      body.appendChild(renderBlocks(sec.blocks));
+      if (opts.track) {
+        const btn = h('<div class="secdone"><button type="button">' + (doneArr[i] ? '✓ Section done' : 'I\'ve worked through this section') + '</button></div>').firstElementChild;
+        btn.querySelector('button').onclick = (e) => { doneArr[i] = !doneArr[i]; save(); e.target.textContent = doneArr[i] ? '✓ Section done' : 'I\'ve worked through this section'; e.target.classList.toggle('btn-primary', !!doneArr[i]); det.classList.toggle('isdone', !!doneArr[i]); upd(); if (doneArr[i]) { const nx = det.nextElementSibling; if (nx && nx.tagName === 'DETAILS') { det.open = false; nx.open = true; nx.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } };
+        if (doneArr[i]) { btn.querySelector('button').classList.add('btn-primary'); det.classList.add('isdone'); }
+        body.appendChild(btn);
+      }
+      app.appendChild(det);
+    });
+    prog.querySelectorAll('[data-jump]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); const el = document.getElementById('sec' + a.dataset.jump); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }));
+    linkTerms(app);
+  }
+  async function viewDay(n, openSec) {
     setNav('plan');
     const d = dayById(n); if (!d) return viewNotFound();
     app.innerHTML = '<p class="loading">Loading Day ' + n + '…</p>';
@@ -225,22 +358,31 @@
     const st = statusOf(n);
     if (st === 'todo' && L) setStatus(n, 'prog');
     const refs = (d.ref || []).map((id) => R.chapters.find((c) => c.id === id)).filter(Boolean);
-    const head = '<div class="lesson-head"><div class="eyebrow"><span>Day ' + n + ' · Phase ' + phaseOf(n).id + ' · ~' + d.hours + ' h</span><span class="pill ' + (statusOf(n) !== 'todo' ? statusOf(n) : '') + '">' + ({ todo: 'not started', prog: 'in progress', done: 'completed', rev: 'needs revision' }[statusOf(n)]) + '</span></div><h1>' + esc(d.title) + '</h1></div>';
-    const meta = '<details class="sec" open><summary><span><span class="secno">0</span>Objectives &amp; prerequisites</span></summary><div class="body"><h4>By the end of today you can:</h4><ul class="obj">' + d.objectives.map((o) => '<li>' + o + '</li>').join('') + '</ul><h4>Prerequisites</h4><p>' + (d.prereq.length ? d.prereq.map(esc).join(', ') : 'None — this is the starting point.') + '</p>' + (refs.length ? '<h4>Reference chapters</h4><p>' + refs.map((c) => '<a href="#/ref?c=' + c.id + '">' + esc(c.title) + '</a>').join(' · ') + '</p>' : '') + (d.exam.length ? '<h4>Exam connection</h4><ul class="obj">' + d.exam.map((x) => '<li>' + x + '</li>').join('') + '</ul>' : '') + '</div></details>';
+    const stg = phaseOf(n);
+    const head = '<div class="lesson-head"><div class="eyebrow"><span>Day ' + n + ' · Stage ' + stg.id + (d.lecture && d.lecture !== '—' ? ' · ' + esc(d.lecture) : '') + ' · ~' + d.hours + ' h</span><span class="pill ' + (statusOf(n) !== 'todo' ? statusOf(n) : '') + '">' + ({ todo: 'not started', prog: 'in progress', done: 'completed', rev: 'needs revision' }[statusOf(n)]) + '</span>' + (d.deep ? '<span class="pill acc">full lesson</span>' : '') + '</div><h1>' + esc(d.title) + '</h1></div>';
+    const prereqLinks = (d.prereqDays || []).length ? d.prereqDays.map((k) => '<a href="#/day/' + k + '">Day ' + k + ': ' + esc(dayById(k).title) + '</a>').join('<br>') : 'None. This is the starting point.';
+    const meta = '<details class="sec"' + (openSec ? '' : ' open') + '><summary><span><span class="secno">0</span>Objectives, prerequisites and sources</span></summary><div class="body"><h4>By the end of today you can:</h4><ul class="obj">' + d.objectives.map((o) => '<li>' + o + '</li>').join('') + '</ul><h4>You need first</h4><p>' + prereqLinks + '</p>' + (refs.length ? '<h4>Reference chapters</h4><p>' + refs.map((c) => '<a href="#/ref?c=' + c.id + '">' + esc(c.title) + '</a>').join(' · ') + '</p>' : '') + (d.exam.length ? '<h4>Exam connection</h4><ul class="obj">' + d.exam.map((x) => '<li>' + x + '</li>').join('') + '</ul>' : '') + (d.sources && d.sources[0] !== '—' ? '<h4>Built from your course material</h4><p class="small">' + d.sources.map(esc).join(' · ') + '</p>' : '') + '</div></details>';
     app.innerHTML = head + meta;
     if (L) {
-      L.sections.forEach((sec, i) => {
-        const det = h('<details class="sec"' + (i === 0 ? ' open' : '') + '><summary><span><span class="secno">' + (i + 1) + '</span>' + esc(sec.title) + '</span>' + (sec.mins ? '<span class="pill">' + sec.mins + ' min</span>' : '') + '</summary><div class="body"></div></details>').firstElementChild;
-        det.querySelector('.body').appendChild(renderBlocks(sec.blocks));
-        app.appendChild(det);
-      });
+      renderSections(L, { track: true, key: n, openSec: openSec });
+    } else if (d.deep) {
+      app.appendChild(h('<div class="note warn"><span class="nt">Lesson not available offline</span><p>This lesson has not been saved on this device yet. Open it once while online and it will work offline afterwards.</p></div>'));
     } else {
-      app.appendChild(h('<div class="card"><div class="eyebrow">Planned lesson</div><p>The full lesson for this day is released progressively as you reach it, so it can adapt to your checkpoint results. The plan below is fixed.</p><h3>Topics</h3><ul class="obj">' + d.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul><h3>Practice</h3><ul class="obj">' + d.practice.map((t) => '<li>' + t + '</li>').join('') + '</ul><h3>Mastery checkpoint</h3><p>' + d.mastery + '</p></div>'));
+      const v1 = (d.v1 || []).map((k) => '<a class="btn btn-small" href="#/v1/' + k + '">Previous version: old Day ' + k + '</a>').join(' ');
+      app.appendChild(h('<div class="card"><div class="eyebrow">Being rewritten at full depth</div><p>This day is planned in full below. Its detailed lesson is written in the next build stage, after the days before it. ' + (v1 ? 'Until then, the earlier brief lesson that covers similar ground is available:' : '') + '</p>' + (v1 ? '<div class="btn-row">' + v1 + '</div>' : '') + '<h3>Topics</h3><ul class="obj">' + d.topics.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul><h3>Practice</h3><ul class="obj">' + d.practice.map((t) => '<li>' + t + '</li>').join('') + '</ul><h3>Mastery checkpoint</h3><p>' + d.mastery + '</p></div>'));
     }
     const ctl = h('<div class="card"><h3>Finish the day</h3><p class="small muted">Mark complete only when the mastery checkpoint is met. Use "Needs revision" if you could follow along but could not reproduce it alone.</p><div class="btn-row"><button type="button" class="btn-primary" data-st="done">✓ Mark complete</button><button type="button" data-st="rev">Needs revision</button><button type="button" data-st="prog">In progress</button><button type="button" data-st="todo">Reset</button></div><div class="btn-row">' + (n > 1 ? '<a class="btn" href="#/day/' + (n - 1) + '">← Day ' + (n - 1) + '</a>' : '') + (n < 30 ? '<a class="btn" href="#/day/' + (n + 1) + '">Day ' + (n + 1) + ' →</a>' : '') + '</div></div>').firstElementChild;
     ctl.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { setStatus(n, b.dataset.st); toast('Day ' + n + ': ' + b.textContent.replace('✓ ', '')); viewDay(n); }));
     app.appendChild(ctl);
-    window.scrollTo(0, 0);
+    if (openSec) { const el = document.getElementById('sec' + openSec); if (el) setTimeout(() => el.scrollIntoView({ block: 'start' }), 50); } else window.scrollTo(0, 0);
+  }
+  async function viewV1(n) {
+    setNav('plan');
+    app.innerHTML = '<p class="loading">Loading…</p>';
+    const L = await loadV1(n);
+    if (!L) return viewNotFound();
+    app.innerHTML = '<div class="note warn"><span class="nt">Previous version (brief)</span><p>This is lesson ' + n + ' from version 1 of this site, kept so nothing is lost. Its day numbers and order follow the old plan, and it assumes more background than the new lessons. Use it only until the new lesson for this topic is written.</p><p><a href="#/plan">← Back to the plan</a></p></div><h1>Old Day ' + n + '</h1>';
+    renderSections(L, { track: false });
   }
   /* ---------- exams ---------- */
   function viewExams(sub) {
@@ -308,7 +450,7 @@
     setNav('ref');
     const params = new URLSearchParams((location.hash.split('?')[1] || ''));
     const chap = params.get('c') || '';
-    app.innerHTML = '<h1>Reference</h1><p class="muted">Your CS2030 knowledge base, organised by dependency. Search syntax, concepts and error messages.</p><div class="search"><input id="rq" type="search" placeholder="Search e.g. flatMap, cannot find symbol, static" autocomplete="off" value="' + esc(q || '') + '"></div><div class="filterbar" id="fb"><button type="button" data-c="" class="' + (!chap ? 'on' : '') + '">All</button>' + R.chapters.map((c) => '<button type="button" data-c="' + c.id + '" class="' + (chap === c.id ? 'on' : '') + '">' + c.n + '. ' + esc(c.short || c.title) + '</button>').join('') + '</div><div id="rl"></div>' +
+    app.innerHTML = '<div class="tabs"><a href="#/ref" class="on">Reference guide</a><a href="#/glossary">Glossary</a></div><h1>Reference</h1><p class="muted">Your CS2030 knowledge base, organised by dependency. Search syntax, concepts and error messages.</p><div class="search"><input id="rq" type="search" placeholder="Search e.g. flatMap, cannot find symbol, static" autocomplete="off" value="' + esc(q || '') + '"></div><div class="filterbar" id="fb"><button type="button" data-c="" class="' + (!chap ? 'on' : '') + '">All</button>' + R.chapters.map((c) => '<button type="button" data-c="' + c.id + '" class="' + (chap === c.id ? 'on' : '') + '">' + c.n + '. ' + esc(c.short || c.title) + '</button>').join('') + '</div><div id="rl"></div>' +
       '<h2>Guide contents</h2><div class="card"><ol class="obj">' + R.chapters.map((c) => '<li><a href="#/ref?c=' + c.id + '">' + esc(c.title) + '</a> <span class="small muted">Days ' + c.days.join(', ') + '</span><br><span class="small muted">' + esc(c.covers) + '</span></li>').join('') + '</ol></div>';
     let cur = chap;
     const draw = () => {
@@ -331,8 +473,8 @@
     app.innerHTML = '<h1>Progress</h1><div class="grid2"><div class="stat"><div class="v">' + pct() + '%</div><div class="l">curriculum complete</div></div><div class="stat"><div class="v">' + (qs.length ? Math.round((firstRight / qs.length) * 100) + '%' : '—') + '</div><div class="l">first-try accuracy (' + qs.length + ' questions)</div></div><div class="stat"><div class="v">' + exDone + '</div><div class="l">exercises done</div></div><div class="stat"><div class="v">' + readiness.label + '</div><div class="l">exam readiness (estimate)</div></div></div>' +
       '<div class="card"><h3>Readiness estimate</h3><p class="small">' + readiness.text + '</p></div>' +
       '<div class="card"><h3>Concept accuracy</h3>' + (concepts.length ? concepts.map((c) => '<div style="margin:.5rem 0"><div class="small"><b>' + esc(conceptName(c.t)) + '</b> · ' + c.acc + '% (' + c.n + ')</div><div class="bar"><span style="width:' + c.acc + '%;background:' + (c.acc < 60 ? 'var(--rev)' : c.acc < 80 ? 'var(--prog)' : 'var(--done)') + '"></span></div></div>').join('') : '<p class="muted small">Answer lesson questions to populate this.</p>') + '</div>' +
-      '<div class="card"><h3>Assessment scores</h3>' + (s.scores.length ? '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Assessment</th><th>Score</th></tr></thead><tbody>' + s.scores.slice().reverse().map((r) => '<tr><td>' + r.date.slice(0, 10) + '</td><td>' + esc(r.label) + '</td><td>' + r.score + '/' + r.max + ' (' + Math.round((r.score / r.max) * 100) + '%)</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted small">None yet.</p>') + '<details><summary class="btn btn-small">Add a score manually</summary><div style="margin-top:.6rem"><input id="sl" placeholder="e.g. Checkpoint 1"><div class="grid2" style="margin-top:.5rem"><input id="ss" type="number" placeholder="Score" inputmode="numeric"><input id="sm" type="number" placeholder="Out of" inputmode="numeric"></div><div class="btn-row"><button type="button" id="sadd" class="btn-primary">Add</button></div></div></details></div>' +
-      '<div class="card"><h3>Error log</h3><p class="small muted">Write down every mistake from practice or a mock. Be specific about the misconception.</p><div id="el">' + (s.errors.length ? s.errors.slice().reverse().map((e, i) => '<details class="sec"><summary><span>' + esc(e.q) + '</span><span class="pill">' + e.date.slice(0, 10) + '</span></summary><div class="body"><dl class="kv"><dt>My reasoning</dt><dd>' + esc(e.wrong) + '</dd><dt>Misconception</dt><dd>' + esc(e.mis) + '</dd><dt>Correct principle</dt><dd>' + esc(e.principle) + '</dd><dt>How to avoid</dt><dd>' + esc(e.avoid) + '</dd><dt>Follow-up</dt><dd>' + esc(e.follow) + '</dd></dl><button type="button" class="btn-small" data-del="' + (s.errors.length - 1 - i) + '">Delete</button></div></details>').join('') : '<p class="muted small">No entries yet.</p>') + '</div>' +
+      '<div class="card"><h3>Assessment scores</h3>' + (s.scores.length ? '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Assessment</th><th>Score</th></tr></thead><tbody>' + s.scores.slice().reverse().map((r) => '<tr><td>' + String(r.date || '').slice(0, 10) + '</td><td>' + esc(r.label) + '</td><td>' + r.score + '/' + r.max + ' (' + Math.round((r.score / r.max) * 100) + '%)</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted small">None yet.</p>') + '<details><summary class="btn btn-small">Add a score manually</summary><div style="margin-top:.6rem"><input id="sl" placeholder="e.g. Checkpoint 1"><div class="grid2" style="margin-top:.5rem"><input id="ss" type="number" placeholder="Score" inputmode="numeric"><input id="sm" type="number" placeholder="Out of" inputmode="numeric"></div><div class="btn-row"><button type="button" id="sadd" class="btn-primary">Add</button></div></div></details></div>' +
+      '<div class="card"><h3>Error log</h3><p class="small muted">Write down every mistake from practice or a mock. Be specific about the misconception.</p><div id="el">' + (s.errors.length ? s.errors.slice().reverse().map((e, i) => '<details class="sec"><summary><span>' + esc(e.q) + '</span><span class="pill">' + String(e.date || '').slice(0, 10) + '</span></summary><div class="body"><dl class="kv"><dt>My reasoning</dt><dd>' + esc(e.wrong) + '</dd><dt>Misconception</dt><dd>' + esc(e.mis) + '</dd><dt>Correct principle</dt><dd>' + esc(e.principle) + '</dd><dt>How to avoid</dt><dd>' + esc(e.avoid) + '</dd><dt>Follow-up</dt><dd>' + esc(e.follow) + '</dd></dl><button type="button" class="btn-small" data-del="' + (s.errors.length - 1 - i) + '">Delete</button></div></details>').join('') : '<p class="muted small">No entries yet.</p>') + '</div>' +
       '<details><summary class="btn btn-small">Log a mistake</summary><div style="margin-top:.6rem;display:grid;gap:.5rem"><input id="e1" placeholder="Question (e.g. 2425S2 Q7, Day 8 ex 3)"><input id="e2" placeholder="My incorrect reasoning"><input id="e3" placeholder="Underlying misconception"><input id="e4" placeholder="Correct principle"><input id="e5" placeholder="How to avoid it"><input id="e6" placeholder="Follow-up question to retest"><button type="button" class="btn-primary" id="eadd">Save entry</button></div></details></div>' +
       '<div class="card"><h3>Backup &amp; sync</h3><p class="small">Progress lives in <b>this browser on this device</b> (localStorage). It does not sync between your iPhone and laptop, and is lost if you clear Safari website data. Export a backup weekly, and import it on the other device to move progress across.</p><div class="btn-row"><button type="button" class="btn-primary" id="exp">Export backup (.json)</button><label class="btn" for="imp">Import backup</label><input id="imp" type="file" accept="application/json,.json" style="display:none"></div><details><summary class="btn btn-small">Copy / paste instead</summary><textarea id="raw" rows="5" style="margin-top:.6rem"></textarea><div class="btn-row"><button type="button" id="rawout">Show my data</button><button type="button" id="rawin">Load pasted data</button></div></details><hr><button type="button" id="wipe" class="btn-small">Reset all progress</button></div>';
     app.querySelector('#sadd').onclick = () => { const l = app.querySelector('#sl').value.trim(), sc = +app.querySelector('#ss').value, mx = +app.querySelector('#sm').value; if (!l || !mx) return toast('Fill label and max'); s.scores.push({ date: new Date().toISOString(), label: l, score: sc, max: mx }); save(); viewProgress(); };
@@ -377,6 +519,31 @@
       app.querySelector('#dres').scrollIntoView({ behavior: 'smooth' });
     };
   }
+  function viewGlossary() {
+    setNav('ref');
+    const q0 = new URLSearchParams(location.hash.split('?')[1] || '').get('q') || '';
+    app.innerHTML = '<div class="tabs"><a href="#/ref">Reference guide</a><a href="#/glossary" class="on">Glossary</a></div><h1>Glossary</h1><p class="muted">Every technical term used in the lessons, in plain words, with an example. In lessons, terms with a dotted underline open their entry when tapped.</p><div class="search"><input id="gq" type="search" placeholder="Search a term, e.g. parameter, closure, PECS" autocomplete="off" value="' + esc(q0) + '"></div><div class="small muted" id="gcount"></div><div id="gl"></div>';
+    const draw = () => {
+      const t = app.querySelector('#gq').value.trim().toLowerCase();
+      const list = G.entries.filter((e) => !t || (e.term + ' ' + (e.aliases || []).join(' ') + ' ' + e.short).toLowerCase().includes(t)).sort((a, b) => a.term.localeCompare(b.term));
+      app.querySelector('#gcount').textContent = list.length + ' of ' + G.entries.length + ' terms';
+      app.querySelector('#gl').innerHTML = list.map((e) => '<div class="card gentry"><h3>' + esc(e.term) + (e.aliases && e.aliases.length ? ' <span class="small muted">(' + e.aliases.map(esc).join(', ') + ')</span>' : '') + '</h3><p>' + e.short + '</p>' + (e.example ? codeBlock(e.example, e.lang || 'java') : '') + (e.more ? '<p class="small">' + e.more + '</p>' : '') + (e.day ? '<a class="pill acc" href="#/day/' + e.day + '">Day ' + e.day + '</a>' : '') + '</div>').join('') || '<p class="muted">No matching term.</p>';
+      linkTerms(app.querySelector('#gl'));
+    };
+    app.querySelector('#gq').oninput = draw; draw();
+  }
+  function viewMap() {
+    setNav('plan');
+    const M = window.COURSEMAP; if (!M) return viewNotFound();
+    const tbl = (t) => '<div class="tablewrap"><table><thead><tr>' + t.head.map((x) => '<th>' + x + '</th>').join('') + '</tr></thead><tbody>' + t.rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    const built = C.days.filter((d) => d.deep).map((d) => d.day);
+    app.innerHTML = '<p><a href="#/plan">← Plan</a></p><h1>Course map</h1><p class="muted">' + M.intro + '</p>' +
+      '<div class="card"><h3>Build status</h3><p>Full-depth lessons written so far: <b>' + built.length + ' of 26</b> teaching days (Days ' + built.join(', ') + '). Days 27–30 are timed papers and need no lesson. Days not yet rewritten show their full plan and a link to the older brief lesson.</p><div class="bar"><span style="width:' + (built.length / 26 * 100) + '%"></span></div></div>' +
+      '<h2>1. Audit of version 1</h2>' + tbl(M.audit) +
+      '<h2>2. Your CS2030 ZIP: inventory</h2><p class="small muted">' + M.inventory.note + '</p>' + tbl(M.inventory) +
+      '<h2>3. Syllabus coverage matrix</h2>' + tbl(M.coverage) +
+      '<h2>4. Concept dependencies</h2><p class="small muted">Each day lists the days it depends on; this is the whole graph.</p><div class="tablewrap"><table><thead><tr><th>Day</th><th>Topic</th><th>Needs</th></tr></thead><tbody>' + C.days.map((d) => '<tr><td><a href="#/day/' + d.day + '">' + d.day + '</a></td><td>' + esc(d.title) + '</td><td>' + ((d.prereqDays || []).join(', ') || '—') + '</td></tr>').join('') + '</tbody></table></div>';
+  }
   function viewNotFound() { app.innerHTML = '<h1>Not found</h1><p><a href="#/">Back to dashboard</a></p>'; }
 
   /* ---------- router ---------- */
@@ -387,7 +554,10 @@
     if (tick && parts[0] !== 'exams') { clearInterval(tick); tick = null; }
     if (!parts.length) viewHome();
     else if (parts[0] === 'plan') viewPlan();
-    else if (parts[0] === 'day') viewDay(+parts[1]);
+    else if (parts[0] === 'day') viewDay(+parts[1], +(new URLSearchParams(hash.split('?')[1] || '').get('s')) || 0);
+    else if (parts[0] === 'v1') viewV1(+parts[1]);
+    else if (parts[0] === 'glossary') viewGlossary();
+    else if (parts[0] === 'map') viewMap();
     else if (parts[0] === 'exams') viewExams(parts[1]);
     else if (parts[0] === 'ref') viewRef();
     else if (parts[0] === 'progress') viewProgress();

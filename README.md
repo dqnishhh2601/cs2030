@@ -21,10 +21,27 @@ Open the URL in **Safari** → Share button → **Add to Home Screen** → Add. 
 Progress is stored in each browser (localStorage). The iPhone and the laptop keep **separate** progress, and clearing Safari website data erases it.
 Use **Progress → Export backup** weekly, and **Import** on the other device to carry progress across.
 
-## Updating content
+## Updating the live site (version 2)
 
-- Plan: `data/curriculum.js` · Exam analysis: `data/exams.js` · Reference: `data/reference.js`
-- Lessons: `data/lessons/dayNN.js`. Set `ready: true` on that day in `curriculum.js` to show it.
-- To update the live site, upload the changed files to the repo again (same names overwrite).
+Upload the whole unzipped folder again (Add file → Upload files, drag everything in, Commit). Files with the same names are overwritten.
+Version 2 adds new files and folders: `sw.js`, `data/glossary.js`, `data/coursemap.js`, `data/lessons/` (new lessons) and `data/lessons-v1/` (the old lessons, kept as an archive).
+The old `data/lessons/day09.js` … `day18.js` already in your repo are not used by version 2 and can stay; they are harmless. If you want a clean repo, delete the old `data/lessons` folder on GitHub before uploading.
 
-Note: the public repo contains only original material plus question numbers. Exam paper text is not included.
+## Version 2 build record (17 Dec 2026)
+
+| Stage | Days | Status |
+|---|---|---|
+| 1 Fundamentals | 1–6 | Full-depth lessons written; all code run in Java 21 |
+| 2 Lectures 1–6 | 7–8 | Full-depth lessons written; all code run in Java 21 |
+| 2 Lectures 1–6 | 9–19 | Plan only; links to the old brief lessons. Next build stage |
+| 3 Lectures 7–11 + integration | 20–26 | Plan only; links to old lessons where they exist |
+| 4 Mocks | 27–30 | Timed papers; no lesson needed |
+
+## Files
+
+- Plan: `data/curriculum.js` (a day shows its full lesson when `deep: true` and `data/lessons/dayNN.js` exists)
+- Lessons: `data/lessons/dayNN.js` · Old lessons: `data/lessons-v1/`
+- Glossary: `data/glossary.js` · Audit, ZIP inventory and coverage matrix: `data/coursemap.js` (shown at `#/map`)
+- Exam analysis: `data/exams.js` · Reference: `data/reference.js`
+
+Note: the public repo contains only original material plus question numbers. Exam paper text and the course's own lecture text are not included; lessons paraphrase the course material and name their sources.

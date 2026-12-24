@@ -1,76 +1,125 @@
 registerLesson(2, {
   sections: [
-    { title: 'Retention check (Day 1)', mins: 5, blocks: [
-      { type: 'mcq', id: 'd2-r1', concept: 'tools', q: 'You edit Hello.java and run <code>java Hello</code> without running javac first. What happens?', options: ['Java recompiles automatically', 'The OLD Hello.class runs, so your change does not appear', 'An error: file not found', 'It runs the new code'], answer: 1, explain: 'java runs the existing .class file. Recompile after every change (or use JShell / <code>java Hello.java</code>).' }
-    ] },
-    { title: 'Why Java makes you write types', mins: 20, blocks: [
-      { type: 'p', html: '<b>The problem types solve:</b> in a large program, passing the wrong kind of value (text where a number is expected) is one of the most common bugs. Java makes you state the type of every variable, parameter and return value, so the compiler can catch these mismatches before the program runs.' },
-      { type: 'p', html: '<b>Intuition:</b> a variable is a labelled box, and its type is the shape of the hole in the lid. An int box only accepts whole numbers; trying to drop a String into it is rejected at the door.' },
-      { type: 'p', html: '<b>Formally:</b> Java is <b>statically typed</b>: every variable and expression has a type known at compile time. It is also <b>strongly typed</b>: values are not silently converted into unrelated types.' },
-      { type: 'code', lang: 'jshell', code: 'jshell> int count = 5\ncount ==> 5\n\njshell> count = "five"\n|  Error:\n|  incompatible types: java.lang.String cannot be converted to int' },
-      { type: 'note', kind: 'py', html: '<p>Python checks types while running, so <code>"five" + 1</code> fails only when that line executes. Java checks before running. Declaration syntax: <b>type name = value;</b> e.g. <code>double price = 12.48;</code></p>' }
-    ] },
-    { title: 'The types you need now', mins: 20, blocks: [
-      { type: 'table', head: ['Type', 'Holds', 'Literal examples', 'Python equivalent'], rows: [
-        ['<code>int</code>', 'whole numbers, about ±2.1 billion', '<code>0</code>, <code>-7</code>, <code>42</code>', 'int (but bounded!)'],
-        ['<code>long</code>', 'bigger whole numbers', '<code>9780394800011L</code>', 'int'],
-        ['<code>double</code>', 'decimal numbers', '<code>3.5</code>, <code>5.0</code>, <code>1e-3</code>', 'float'],
-        ['<code>boolean</code>', '<code>true</code> or <code>false</code> (lower case)', '<code>true</code>', 'bool (True/False)'],
-        ['<code>char</code>', 'one character, single quotes', '<code>\'A\'</code>', 'str of length 1'],
-        ['<code>String</code>', 'text, double quotes (a class, not a primitive)', '<code>"CS2030"</code>', 'str']
+    { title: 'Values and types: why Java insists on types', mins: 25, stages: ['Motivation', 'Intuition', 'Technical'], blocks: [
+      { type: 'recall', day: 1, sec: 1, html: 'The compiler checks your whole file before anything runs, and refuses to produce a program if a check fails. Today you learn the most important check: <b>types</b>.' },
+      { type: 'p', html: 'A program works with data: a score, a price, a name, whether a door is open. Each piece of data is a <g>value</g>. Every value belongs to a <g>type</g>, and the type decides two things: what values are allowed, and what you can do with them.' },
+      { type: 'table', head: ['Value', 'Type', 'What you can do'], rows: [
+        ['<code>42</code>', '<code>int</code> (whole number)', 'add, subtract, multiply, divide, compare'],
+        ['<code>2.5</code>', '<code>double</code> (decimal number)', 'the same arithmetic, with fractions'],
+        ['<code>true</code>', '<code>boolean</code> (yes/no)', 'combine with and, or, not; use as a condition'],
+        ['<code>\'A\'</code>', '<code>char</code> (one character)', 'compare; it is secretly a number'],
+        ['<code>"CS2030"</code>', '<code>String</code> (text)', 'join, measure length, take parts']
       ] },
-      { type: 'note', kind: 'warn', html: '<p>int is bounded. <code>Integer.MAX_VALUE + 1</code> gives <code>-2147483648</code> (it wraps around) with no error. A literal that is too big is a compile error: <code>int tooBig = 3000000000</code> → "integer number too large". Use long, with an L suffix, for ISBNs and similar.</p>' }
+      { type: 'p', html: '<b>What would go wrong without types?</b> Imagine asking for <code>"apple" * true</code>. It is meaningless. Python only discovers this when the line runs and crashes. Java\'s compiler knows the type of every value and every variable, so it rejects meaningless combinations before the program exists. This is called <g>static typing</g>: types are known and checked before running ("static" here means "without running").' },
+      { type: 'note', kind: 'py', html: 'In Python, <code>x = 5</code> then <code>x = "hello"</code> is fine: the variable can hold anything. In Java a variable is created with a type and keeps it forever. This feels restrictive at first, but it is what lets the compiler find mistakes for you, and CS2030 is built on it: Lecture 1 introduces types before anything else.' },
+      { type: 'mcq', id: 'd2v2-m1', concept: 'types', q: 'What is the type of <code>3.0</code>?', options: ['int', 'double', 'String', 'boolean'], answer: 1, explain: 'Any number written with a decimal point is a double, even if the fraction is zero.' }
     ] },
-    { title: 'Expressions: the rules that trip people', mins: 40, blocks: [
-      { type: 'table', head: ['Rule', 'Example', 'Result'], rows: [
-        ['int / int drops the fraction (truncates toward zero)', '<code>17 / 5</code>', '<code>3</code>'],
-        ['If either side is double, the result is double', '<code>17 / 5.0</code>', '<code>3.4</code>'],
-        ['% is the remainder', '<code>17 % 5</code>', '<code>2</code>'],
-        ['A cast converts first, then the operation runs', '<code>(double) 17 / 5</code>', '<code>3.4</code>'],
-        ['Parentheses first: divide, then cast', '<code>(double) (17 / 5)</code>', '<code>3.0</code>'],
-        ['Widening (int → double) is automatic', '<code>double d = 5</code>', '<code>5.0</code>'],
-        ['Narrowing (double → int) needs a cast', '<code>int k = 5.0</code>', 'compile error: possible lossy conversion'],
-        ['+ is left to right; once a String appears, it joins text', '<code>5 + 3 + "!"</code> vs <code>"!" + 5 + 3</code>', '<code>"8!"</code> vs <code>"!53"</code>'],
-        ['char + char is arithmetic on character codes', '<code>\'a\' + \'b\'</code>', '<code>195</code>'],
-        ['&& and || short-circuit; ! is not', '<code>10 &gt; 3 && 2 &gt; 5 || true</code>', '<code>true</code>']
+
+    { title: 'Variables: named, typed boxes', mins: 35, stages: ['Intuition', 'Syntax breakdown', 'Execution walkthrough'], blocks: [
+      { type: 'p', html: 'A <g>variable</g> is a named storage box for a value, so you can refer to the value later by name. In Java each box also has a type printed on its side: an <code>int</code> box only accepts ints.' },
+      { type: 'explain', title: 'Tap each line', code: 'int score;\nscore = 70;\nint bonus = 5;\nscore = score + bonus;', notes: {
+        '1': '<g>declaration</g>: create a box. <code>int</code> is the type, <code>score</code> is the name, <code>;</code> ends the statement. The box exists but is empty; Java will not let you read it until you put something in.',
+        '2': '<g>assignment</g>: put the value 70 into score. <code>=</code> means <b>store</b>, not "equals". Read it right to left: "70 goes into score".',
+        '3': 'Declaration and <g>initialisation</g> together: create the box and put a first value in, in one statement. This is the usual style.',
+        '4': 'The right side is evaluated <b>first</b>, using the current values: 70 + 5 = 75. Only then is 75 stored in score, replacing 70. In maths "score = score + bonus" is impossible; in Java it is an instruction, so it is fine.'
+      } },
+      { type: 'trace', title: 'Watch the boxes change', code: 'int a = 3;\nint b = a;\na = 10;\nb = b + a;\nSystem.out.println(a + " " + b);', steps: [
+        { line: 1, note: 'Create box a holding 3.', vars: [['a', '3']] },
+        { line: 2, note: 'Evaluate the right side: a is 3. Create box b holding a <b>copy</b> of 3. a and b are separate boxes.', vars: [['a', '3'], ['b', '3']] },
+        { line: 3, note: 'Store 10 in a. b is not affected: it holds its own copy, not a link to a.', vars: [['a', '10'], ['b', '3']] },
+        { line: 4, note: 'Right side first: b + a = 3 + 10 = 13. Store 13 in b.', vars: [['a', '10'], ['b', '13']] },
+        { line: 5, note: 'Print a, a space, then b.', vars: [['a', '10'], ['b', '13']], out: '10 13' }
       ] },
-      { type: 'note', kind: 'py', html: '<p>Two traps for Python users. <code>-7 / 2</code> is <code>-3</code> in Java (Python <code>-7 // 2</code> gives -4), and <code>-7 % 2</code> is <code>-1</code> (Python gives 1). Python\'s <code>and/or/not</code> become <code>&amp;&amp; || !</code>. All values here were produced by JShell 21.</p>' },
-      { type: 'h', text: 'Prediction drill (predict first, then check in JShell)' },
-      { type: 'predict', id: 'd2-p1', concept: 'types', q: '<code>int a = 17; int b = 5;</code> What is <code>a / b * b + a % b</code>? (just the value)', code: 'a / b * b + a % b', answer: '17', explain: '3 * 5 + 2 = 17. This identity always holds for ints.' },
-      { type: 'predict', id: 'd2-p2', concept: 'types', q: 'Value of <code>(double) (a / b)</code>?', code: '(double) (a / b)', answer: '3.0', explain: 'The division happens first in int (3), then becomes 3.0.' },
-      { type: 'predict', id: 'd2-p3', concept: 'types', q: 'Value of <code>(double) a / b</code>?', code: '(double) a / b', answer: '3.4', explain: 'The cast applies to a alone, making the division a double division.' },
-      { type: 'predict', id: 'd2-p4', concept: 'types', q: 'What does JShell show (with the quotes)?', code: '"!" + 5 + 3', answer: '"!53"', accept: ['!53'], explain: 'Left to right: "!" + 5 is "!5", then + 3 gives "!53".' },
-      { type: 'predict', id: 'd2-p5', concept: 'types', q: 'Value?', code: '-7 / 2', answer: '-3', explain: 'Java truncates toward zero.' },
-      { type: 'mcq', id: 'd2-q1', concept: 'types', q: 'Which line fails to compile?', options: ['<code>double d = 7;</code>', '<code>long n = 7;</code>', '<code>int k = 7.0;</code>', '<code>String s = "7" + 7;</code>'], answer: 2, explain: 'double → int is narrowing and needs an explicit cast. The others widen or join strings.' },
-      { type: 'mcq', id: 'd2-q2', concept: 'types', q: 'What is the type of <code>3 &gt; 2</code>?', options: ['int', 'boolean', 'String', 'double'], answer: 1, explain: 'Comparisons produce boolean. <code>if</code> conditions must be boolean: <code>if (1)</code> is a compile error in Java, unlike Python.' },
-      { type: 'mcq', id: 'd2-q3', concept: 'types', q: 'Value of <code>\'a\' + 1</code>?', options: ['"a1"', '\'b\'', '98', 'compile error'], answer: 2, explain: 'char is a number underneath (\'a\' = 97), so char + int is int arithmetic.' }
-    ] },
-    { title: 'Writing methods', mins: 40, blocks: [
-      { type: 'p', html: '<b>Why methods:</b> a method names a computation so you can reuse it and reason about it separately: function abstraction, the same idea as Python\'s <code>def</code>. Java adds types to the header so callers know exactly what goes in and what comes out.' },
-      { type: 'code', code: '//  return type   name    parameter list\n    double        half   (int n) {\n        return n / 2.0;\n    }', caption: 'Anatomy of a header: the return type comes first, then the name, then each parameter as type name.' },
-      { type: 'table', head: ['Python', 'Java'], rows: [
-        ['<code>def is_even(n):<br>&nbsp;&nbsp;return n % 2 == 0</code>', '<code>boolean isEven(int n) {<br>&nbsp;&nbsp;return n % 2 == 0;<br>}</code>'],
-        ['<code>def greet(name):<br>&nbsp;&nbsp;print("Hi", name)</code>', '<code>void greet(String name) {<br>&nbsp;&nbsp;System.out.println("Hi " + name);<br>}</code>'],
-        ['<code>"pass" if s &gt;= 50 else "fail"</code>', '<code>s &gt;= 50 ? "pass" : "fail"</code> (the ternary operator)']
+      { type: 'note', kind: 'warn', html: 'Line 2 copies the <b>value</b>. For int, double, boolean and char this is always true. On Day 7 you will see that for objects the box holds an arrow to the object, and copying the arrow behaves very differently. Keep this example in mind as the contrast.' },
+      { type: 'h', text: 'The rules the compiler enforces' },
+      { type: 'table', head: ['Code', 'javac 21 says', 'Why'], rows: [
+        ['<code>int x = 2.5;</code>', '<code>incompatible types: possible lossy conversion from double to int</code>', 'An int box cannot hold the .5; Java will not silently throw it away.'],
+        ['<code>boolean b = 1;</code>', '<code>incompatible types: int cannot be converted to boolean</code>', 'Unlike Python, 1 is not true in Java.'],
+        ['<code>String s = 5;</code>', '<code>incompatible types: int cannot be converted to String</code>', 'A number is not text.'],
+        ['<code>int z; System.out.println(z);</code>', '<code>variable z might not have been initialized</code>', 'Reading an empty box is not allowed.'],
+        ['<code>int count = 1; int count = 2;</code>', '<code>variable count is already defined in method f()</code>', 'Declare once; afterwards just assign.']
       ] },
-      { type: 'steps', title: 'Trace a method call', intro: 'What do the last two lines show?', steps: [
-        { html: 'Define the method. JShell confirms <code>|  created method twice(int)</code>.', code: 'int twice(int x) {\n    x = x * 2;\n    return x;\n}' },
-        { html: '<code>int v = 4</code> creates v holding 4.' },
-        { html: '<code>twice(v)</code>: the <i>value</i> 4 is copied into the parameter x. x becomes 8 and 8 is returned: <code>$.. ==&gt; 8</code>.' },
-        { html: '<code>v</code> still shows <code>4</code>. Changing a parameter never changes the caller\'s variable. Java always passes a copy of the value (for objects, a copy of the reference: Day 5).' }
+      { type: 'p', html: 'Naming rules: names may contain letters, digits, <code>_</code> and <code>$</code>, may not start with a digit, and may not be a <g>keyword</g>. CS2030 style uses <b>camelCase</b>: start lower-case, capitalise each later word: <code>totalScore</code>, <code>numCustomers</code>.' },
+      { type: 'exercise', id: 'd2v2-e1', level: 1, kind: 'Tracing', concept: 'types', title: 'Variable table', prompt: 'Draw a table with columns x, y, z and one row per line. What is printed?', code: 'int x = 4;\nint y = x * 2;\nint z = y - x;\nx = z + y;\ny = y + 1;\nSystem.out.println(x + y + z);', hints: ['Line 2: y = 8. Line 3: z = 4.', 'Line 4 uses z = 4 and y = 8. Line 5 changes only y.'], solution: 'line | x  | y | z\n1    | 4  | - | -\n2    | 4  | 8 | -\n3    | 4  | 8 | 4\n4    | 12 | 8 | 4\n5    | 12 | 9 | 4\nprints 25   (12 + 9 + 4; all ints, so + adds)', solLang: 'text' }
+    ] },
+
+    { title: 'Expressions and statements', mins: 20, stages: ['Technical', 'Contrast'], blocks: [
+      { type: 'p', html: 'Two words you will meet in every lecture:' },
+      { type: 'list', items: [
+        'An <g>expression</g> is code that <b>produces a value</b>: <code>3 + 4</code>, <code>score &gt;= 50</code>, <code>"CS" + 2030</code>, a variable name on its own, a method call that returns something.',
+        'A <g>statement</g> is a complete instruction that <b>does something</b>: declare a variable, assign, print, return. In a file each statement ends with <code>;</code>.'
       ] },
-      { type: 'note', kind: 'warn', html: '<p>Every path through a non-void method must return. This fails with <b>missing return statement</b> because nothing is returned when n is 0:</p><pre class="code" style="background:var(--code-bg);border-radius:8px">int sign(int n) {\n    if (n &gt; 0) { return 1; }\n    else if (n &lt; 0) { return -1; }\n}</pre>' },
-      { type: 'note', kind: 'tip', html: '<p>In JShell, write methods exactly as above. Inside a file, a method called directly from <code>main</code> must also be <code>static</code> (e.g. <code>static boolean isEven(int n)</code>). Day 5 explains why.</p>' }
+      { type: 'p', html: 'Expressions are the pieces; statements are the sentences built from them. In <code>int total = price * 2;</code> the whole line is a statement, and <code>price * 2</code> is an expression inside it. Anywhere Java needs a value, you can put any expression of the right type.' },
+      { type: 'note', kind: 'exam', html: 'The distinction becomes vital on Day 9: a lambda body like <code>x -&gt; x + 1</code> is an expression, while <code>x -&gt; { return x + 1; }</code> is a block of statements. Lecture 2 also contrasts "expression-oriented" functional style with statement-by-statement imperative style.' },
+      { type: 'exercise', id: 'd2v2-e2', level: 1, kind: 'Syntax recognition', concept: 'types', title: 'Expression or statement?', prompt: 'Classify each: (a) <code>x + 1</code> (b) <code>int y = 3;</code> (c) <code>y = y * 2;</code> (d) <code>y &gt; 2</code> (e) <code>System.out.println(y);</code> (f) <code>"a" + y</code>', hints: ['Ask: does it produce a value I could store, or is it a complete instruction ending in a semicolon?'], solution: '(a) expression (an int)\n(b) statement (declaration)\n(c) statement (assignment; contains the expression y * 2)\n(d) expression (a boolean)\n(e) statement (a print call; println produces no value)\n(f) expression (a String)', solLang: 'text' }
     ] },
-    { title: 'Practice', mins: 50, blocks: [
-      { type: 'exercise', id: 'd2-e1', level: 2, concept: 'types', title: 'Fix the signature', prompt: 'Each method has one type mistake in its header. Fix it so it compiles and returns the right thing.', code: 'int average(int a, int b) {\n    return (a + b) / 2.0;\n}\n\nString isAdult(int age) {\n    return age >= 21;\n}', hints: ['What type does <code>/ 2.0</code> produce?', 'What type does <code>age &gt;= 21</code> produce?'], solution: 'double average(int a, int b) {\n    return (a + b) / 2.0;\n}\n\nboolean isAdult(int age) {\n    return age >= 21;\n}' },
-      { type: 'exercise', id: 'd2-e2', level: 3, concept: 'types', title: 'Python → Java (×3)', prompt: 'Translate into Java methods and test each in JShell.<br>1) <code>def area(r): return 3.14159 * r * r</code><br>2) <code>def last_digit(n): return n % 10</code><br>3) <code>def label(score): return "pass" if score &gt;= 50 else "fail"</code>', hints: ['Choose the parameter types first: is r whole or decimal?', 'For 3, the ternary <code>cond ? a : b</code> works like Python\'s <code>a if cond else b</code>.'], solution: 'double area(double r) {\n    return Math.PI * r * r;\n}\n\nint lastDigit(int n) {\n    return n % 10;\n}\n\nString label(int score) {\n    return score >= 50 ? "pass" : "fail";\n}\n// area(1) ==> 3.141592653589793, lastDigit(1234) ==> 4, label(49) ==> "fail"', explain: 'Java uses camelCase names (lastDigit), not snake_case. Note that lastDigit(-1234) gives -4 in Java.' },
-      { type: 'exercise', id: 'd2-e3', level: 3, concept: 'types', title: 'Four methods from scratch', prompt: 'Write and test: <code>max(int, int)</code>, <code>isDivisible(int n, int d)</code>, <code>initials(String first, String last)</code> using <code>charAt(0)</code>, and <code>celsius(double f)</code> = (f − 32) × 5 / 9. Predict each output before running.', hints: ['initials: <code>first.charAt(0)</code> is a char. Mind what char + char does!', 'Start with <code>"" +</code> to force String joining.'], solution: 'int max(int a, int b) {\n    return a > b ? a : b;\n}\n\nboolean isDivisible(int n, int d) {\n    return n % d == 0;\n}\n\nString initials(String first, String last) {\n    return "" + first.charAt(0) + last.charAt(0);\n}\n\ndouble celsius(double f) {\n    return (f - 32) * 5 / 9;\n}', explain: 'Without the leading "", <code>first.charAt(0) + last.charAt(0)</code> would add two character codes and give an int.' },
-      { type: 'exercise', id: 'd2-e4', level: 4, concept: 'types', title: 'Spot the failing lines', prompt: 'Exam MCQs say "assume all fragments compile" only sometimes. Which of these lines fail, and with which message? Decide, then check in JShell.', lang: 'jshell', code: 'jshell> double d = 10 / 4\njshell> int n = 10 / 4.0\njshell> long big = 3000000000\njshell> boolean ok = 1\njshell> String s = 1 + 2 + "3"', hints: ['Look for narrowing, too-large literals, and non-boolean values.'], solution: 'double d = 10 / 4        -> compiles, d ==> 2.0 (int division happened first)\nint n = 10 / 4.0         -> error: possible lossy conversion from double to int\nlong big = 3000000000    -> error: integer number too large (needs the L suffix)\nboolean ok = 1           -> error: int cannot be converted to boolean\nString s = 1 + 2 + "3"   -> compiles, s ==> "33"', solLang: 'text' }
+
+    { title: 'Arithmetic: the traps in integer division', mins: 40, stages: ['Technical', 'Worked examples', 'Contrast'], blocks: [
+      { type: 'p', html: 'Operators combine values. Arithmetic: <code>+ - * / %</code>. Normal precedence applies: <code>*</code>, <code>/</code> and <code>%</code> before <code>+</code> and <code>-</code>; equal precedence goes left to right; brackets override. <code>2 + 3 * 4</code> is 14; <code>10 - 4 - 3</code> is 3.' },
+      { type: 'h', text: 'The rule that surprises everyone' },
+      { type: 'p', html: '<b>The type of the result depends on the types of the operands.</b> int with int gives int. If either side is a double, the result is a double. So <code>7 / 2</code> is <code>3</code>, not 3.5: this is <g>integer division</g>, which drops the fraction (truncating toward zero, so <code>-7 / 2</code> is <code>-3</code>). <code>7 / 2.0</code> is <code>3.5</code>.' },
+      { type: 'p', html: 'The <g>modulo</g> operator <code>%</code> gives the remainder: <code>7 % 3</code> is 1. Two uses you will need constantly: <code>n % 2 == 0</code> tests "is n even", and <code>n % 10</code> gives the last digit of n.' },
+      { type: 'steps', title: 'Worked example: 1 / 2 * 4.0', intro: 'Real JShell answer: <code>0.0</code>. Why not 2.0?', steps: [
+        { html: '<code>/</code> and <code>*</code> have equal precedence, so work left to right. First: <code>1 / 2</code>.' },
+        { html: 'Both operands are int, so this is integer division: 0.5 truncated to <code>0</code> (an int).' },
+        { html: 'Then <code>0 * 4.0</code>: one side is double, so the result is double: <code>0.0</code>.' },
+        { html: 'Compare <code>4.0 * 1 / 2</code>: <code>4.0 * 1</code> is 4.0 (double), then <code>4.0 / 2</code> is <code>2.0</code>. Same numbers, different order, different answer. Exam questions are built on exactly this.' }
+      ] },
+      { type: 'h', text: 'Converting between types' },
+      { type: 'p', html: '<g>widening</g>: Java converts int to double automatically, because nothing is lost: <code>double d = 3;</code> stores 3.0. <g>narrowing</g>: double to int could lose the fraction, so Java requires an explicit <g>cast</g>: <code>(int) 3.9</code> is <code>3</code> (truncated, not rounded).' },
+      { type: 'table', head: ['Expression', 'Result', 'Reason'], rows: [
+        ['<code>(double) 7 / 2</code>', '<code>3.5</code>', 'The cast applies to 7 first, so this is 7.0 / 2.'],
+        ['<code>(double) (7 / 2)</code>', '<code>3.0</code>', 'The brackets make 7 / 2 = 3 happen first; then 3 becomes 3.0.'],
+        ['<code>(int) -3.9</code>', '<code>-3</code>', 'Truncation goes toward zero.'],
+        ['<code>0.1 + 0.2</code>', '<code>0.30000000000000004</code>', 'Doubles are stored approximately in binary. Never compare doubles with <code>==</code>.'],
+        ['<code>5 / 0</code>', 'ArithmeticException: / by zero', 'A <g>runtime error</g>: it compiles, then fails when run.'],
+        ['<code>5.0 / 0</code>', '<code>Infinity</code>', 'double division by zero does not throw.']
+      ] },
+      { type: 'predict', id: 'd2v2-p1', concept: 'types', q: 'What value does this produce?', code: '17 / 5 * 5 + 17 % 5', answer: '17', explain: '17 / 5 = 3, 3 * 5 = 15, 17 % 5 = 2, 15 + 2 = 17. For positive ints, (a / b) * b + a % b always equals a.' },
+      { type: 'predict', id: 'd2v2-p2', concept: 'types', q: 'What value does this produce?', code: '(double) (9 / 2)', answer: '4.0', explain: 'The brackets run 9 / 2 first as integer division: 4. Casting 4 gives 4.0.' },
+      { type: 'exercise', id: 'd2v2-e3', level: 2, kind: 'Debugging', concept: 'types', title: 'The average is wrong', prompt: 'This should print 2.5 but prints 2.0. Explain why and fix it with the smallest change.', code: 'int total = 5;\nint count = 2;\ndouble avg = total / count;\nSystem.out.println(avg);', hints: ['What are the types of total and count?', 'Storing in a double box happens after the division is already done.'], solution: 'int total = 5;\nint count = 2;\ndouble avg = (double) total / count;   // 5.0 / 2 = 2.5\nSystem.out.println(avg);', explain: '<code>total / count</code> is int / int = 2. Only then is 2 widened to 2.0 to fit the double box. Casting one operand before the division makes it double division.' }
     ] },
-    { title: 'Summary and mastery check', mins: 5, blocks: [
-      { type: 'list', items: ['Declare with <b>type name = value;</b>. The type never changes.', 'int / int truncates; one double makes the result a double; casts bind tighter than division.', 'Widening is automatic, narrowing needs a cast.', 'Method header = return type, name, typed parameters. Every path must return. Parameters receive copies.'] },
-      { type: 'checklist', id: 'd2-mastery', title: 'Mastery checkpoint', pass: 3, items: ['≥7 of the 8 predictions and MCQs right first try, plus all 5 lines of "Spot the failing lines"', 'Four methods written without notes and compiling first time or after reading the error', 'I can explain "possible lossy conversion" and "missing return statement"', 'I translated 3 Python functions into Java'] }
+
+    { title: 'booleans, chars and Strings', mins: 35, stages: ['Technical', 'Worked examples'], blocks: [
+      { type: 'h', text: 'Comparisons produce booleans' },
+      { type: 'p', html: '<code>== != &lt; &lt;= &gt; &gt;=</code> compare two values and produce a <g>boolean</g>. Note the double equals: <code>=</code> stores, <code>==</code> compares. Boolean operators combine booleans: <code>&&</code> (and), <code>||</code> (or), <code>!</code> (not). <code>&&</code> is evaluated before <code>||</code>.' },
+      { type: 'p', html: '<b>Short-circuiting:</b> <code>a && b</code> does not evaluate b if a is false (the answer is already false); <code>a || b</code> does not evaluate b if a is true. So <code>count != 0 && total / count &gt; 5</code> is safe: when count is 0, the division never happens.' },
+      { type: 'predict', id: 'd2v2-p3', concept: 'types', q: 'What value does this produce?', code: '3 > 2 && 2 > 5 || !false', answer: 'true', explain: '&& first: true && false = false. Then false || true = true.' },
+      { type: 'h', text: 'char is a number in disguise' },
+      { type: 'p', html: 'A <g>char</g> holds one character in single quotes. Underneath, it is a number code: <code>\'A\'</code> is 65. So <code>\'A\' + 1</code> is the int <code>66</code>, and <code>(char) (\'A\' + 1)</code> is <code>\'B\'</code>. Single quotes for one char, double quotes for a String: <code>\'A\'</code> and <code>"A"</code> are different types.' },
+      { type: 'h', text: 'Strings and +' },
+      { type: 'p', html: 'A <g>String</g> is text. <code>+</code> with a String on either side means <b>join</b> (concatenate), and the other side is converted to text. Because + works left to right, position matters:' },
+      { type: 'table', head: ['Expression', 'Result', 'Why'], rows: [
+        ['<code>"a" + 1 + 2</code>', '<code>"a12"</code>', '"a" + 1 is "a1", then "a1" + 2 is "a12".'],
+        ['<code>1 + 2 + "a"</code>', '<code>"3a"</code>', '1 + 2 is the int 3 first, then 3 + "a" is "3a".'],
+        ['<code>"a" + (1 + 2)</code>', '<code>"a3"</code>', 'Brackets force the addition first.']
+      ] },
+      { type: 'note', kind: 'warn', html: 'String is written with a capital S because it is a class, not a <g>primitive type</g>. Strings are <g>immutable</g>: <code>s = s + "!"</code> does not change the old String; it builds a new one and puts it in s. You will see on Day 8 why CS2030 makes all its own classes work this way. Also: compare Strings with <code>.equals</code>, not <code>==</code>; Day 5 explains why.' },
+      { type: 'predict', id: 'd2v2-p4', concept: 'types', q: 'What does this print?', code: 'int x = 4;\nSystem.out.println("x+1=" + x + 1);\nSystem.out.println(x + 1 + "=x+1");', answer: 'x+1=41\n5=x+1', rows: 2, explain: 'Line 2: once a String is on the left, every + joins. Line 3: 4 + 1 is 5 before any String appears.' }
+    ] },
+
+    { title: 'Practice set', mins: 45, stages: ['Guided practice', 'Independent practice'], blocks: [
+      { type: 'exercise', id: 'd2v2-e4', level: 2, kind: 'Prediction', concept: 'types', title: 'Type and value', prompt: 'Give the type and value of each: (a) <code>10 / 4</code> (b) <code>10 / 4.0</code> (c) <code>10 % 4</code> (d) <code>(int) 2.99</code> (e) <code>\'a\' + 1</code> (f) <code>"" + 10 / 4</code> (g) <code>10 &gt; 4 == true</code> (h) <code>(char) 67</code>', hints: ['(f): / happens before +.', '(g): &gt; is evaluated before ==.'], solution: '(a) int 2\n(b) double 2.5\n(c) int 2\n(d) int 2\n(e) int 98\n(f) String "2"\n(g) boolean true\n(h) char \'C\'', solLang: 'text' },
+      { type: 'exercise', id: 'd2v2-e5', level: 2, kind: 'Debugging', concept: 'types', title: 'Four compile errors', prompt: 'Each line fails to compile. Give the error message and a fix.', code: 'int pages = 3.5;\nboolean done = 0;\nString code = 2030;\nint total = "10";', hints: ['Section 2 has a table of these messages.'], solution: 'double pages = 3.5;   // lossy conversion from double to int\nboolean done = false; // int cannot be converted to boolean\nString code = "2030"; // int cannot be converted to String\nint total = 10;       // String cannot be converted to int' },
+      { type: 'exercise', id: 'd2v2-e6', level: 3, kind: 'Implementation', concept: 'types', title: 'Minutes to hours', prompt: 'In JShell, declare <code>int minutes = 135;</code> and, using only / and %, print <code>135 minutes = 2 h 15 min</code>. Then change minutes to 59 and check it prints <code>59 minutes = 0 h 59 min</code>.', hints: ['Hours: how many whole 60s fit in minutes?', 'Leftover minutes: the remainder after dividing by 60.'], solution: 'int minutes = 135;\nSystem.out.println(minutes + " minutes = " + minutes / 60 + " h " + minutes % 60 + " min");', explain: 'Because a String is on the left, every later + joins; <code>minutes / 60</code> is still computed first because / has higher precedence than +.' },
+      { type: 'exercise', id: 'd2v2-e7', level: 3, kind: 'Implementation', concept: 'types', title: 'Last digit and even test', prompt: 'With <code>int n = 4738;</code> write expressions for: the last digit (8), n with its last digit removed (473), and a boolean that is true when n is even.', hints: ['% 10 and / 10.'], solution: 'n % 10          // 8\nn / 10          // 473\nn % 2 == 0      // true' }
+    ] },
+
+    { title: 'Exam connection and consolidation', mins: 20, stages: ['Exam application', 'Consolidation'], blocks: [
+      { type: 'p', html: '<b>How this appears in CS2030.</b> Papers rarely test arithmetic directly, but they constantly ask "does this compile?", and the answer hinges on the rule you learned today: <i>a value can only go into a box whose type accepts it</i>. From Day 14 the same rule is applied to objects (can a Circle go into a Shape variable?) and from Day 16 to generics (can a <code>List&lt;Circle&gt;</code> go into a <code>List&lt;Shape&gt;</code>?). It is the same question with richer types.' },
+      { type: 'h', text: 'Key takeaways' },
+      { type: 'list', items: [
+        'Every value and variable has a type, checked before running.',
+        '<code>=</code> stores (right side evaluated first); <code>==</code> compares.',
+        'int op int gives int: <code>7 / 2</code> is 3. One double makes the result double.',
+        'Narrowing needs a cast and truncates. Widening is automatic.',
+        'String + anything joins, working left to right.',
+        'Assigning a primitive copies the value; later changes to one variable do not affect the other.'
+      ] },
+      { type: 'mcq', id: 'd2v2-m2', concept: 'types', q: 'Which line fails to compile?', options: ['<code>double d = 4;</code>', '<code>int i = (int) 4.7;</code>', '<code>long n = 4;</code>', '<code>int k = 4.0;</code>'], answer: 3, explain: '4.0 is a double; putting it in an int box is a lossy conversion and needs a cast. The others are widening or explicitly cast.' },
+      { type: 'mcq', id: 'd2v2-m3', concept: 'types', q: 'What does <code>"" + 1 + 1</code> evaluate to?', options: ['2', '"2"', '"11"', 'Compile error'], answer: 2, explain: '"" + 1 is "1", then "1" + 1 is "11".' },
+      { type: 'checklist', id: 'd2v2-mastery', title: 'Mastery checkpoint', items: ['13 or more of the type/value predictions right', 'Every variable table correct', 'I can explain "possible lossy conversion" and fix it'] },
+      { type: 'p', html: 'Next: <a href="#/day/3">Day 3: methods</a>, where you package expressions into reusable, named pieces.' }
     ] }
   ]
 });

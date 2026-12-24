@@ -1,4 +1,5 @@
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -70,6 +71,13 @@ class ImList<E> implements Iterable<E> {
         return newList;
     }
 
+    ImList<E> sort(Comparator<? super E> cmp) {
+        ImList<E> newList = new ImList<E>(this.elems);
+        newList.elems.sort(cmp);
+        return newList;
+    }
+
+    // Not in the course's ImList: past papers say "assume ImList has stream()".
     Stream<E> stream() {
         return this.elems.stream();
     }

@@ -1,59 +1,120 @@
 registerLesson(4, {
   sections: [
-    { title: 'Retention check (Days 2–3)', mins: 5, blocks: [
-      { type: 'mcq', id: 'd4-r1', concept: 'control', q: 'What does <code>int f(int n) { return n == 0 ? 0 : 2 + f(n - 1); }</code> return for <code>f(3)</code>?', options: ['3', '6', '8', 'StackOverflowError'], answer: 1, explain: 'f(3) = 2 + f(2) = 2 + 2 + f(1) = 2 + 2 + 2 + f(0) = 6.' },
-      { type: 'mcq', id: 'd4-r2', concept: 'types', q: 'Which method header is correct for "takes a name, returns its length"?', options: ['<code>int length(String name)</code>', '<code>String length(int name)</code>', '<code>length(String name) int</code>', '<code>void length(String name)</code>'], answer: 0, explain: 'Return type first (int), then name, then typed parameters.' }
+    { title: 'Decisions with if, else if and else', mins: 35, stages: ['Motivation', 'Syntax breakdown', 'Execution walkthrough'], blocks: [
+      { type: 'recall', day: 2, sec: 5, html: 'Comparisons such as <code>score &gt;= 50</code> produce a <b>boolean</b>. Today booleans start steering the program.' },
+      { type: 'p', html: 'So far every program ran top to bottom, every line once. Real problems need choices ("if the score is at least 50, pass") and repetition ("for every customer, serve"). These two tools, decisions and loops, are called <b>control flow</b>.' },
+      { type: 'explain', title: 'Tap each line', code: 'String grade(int s) {\n    if (s >= 80) {\n        return "A";\n    } else if (s >= 65) {\n        return "B";\n    } else if (s >= 50) {\n        return "C";\n    } else {\n        return "F";\n    }\n}', notes: {
+        '2': '<code>if</code>, then a <g>condition</g> in round brackets. The condition <b>must</b> be a boolean expression; <code>if (s)</code> with an int is a compile error, unlike Python. If it is true, the block in braces runs.',
+        '3': 'Runs only when s &gt;= 80. return also ends the method, so nothing below runs.',
+        '4': 'Checked only if every condition above was false. So reaching here already means s &lt; 80; we do not need to write <code>s &gt;= 65 && s &lt; 80</code>.',
+        '6': 'Reached only if s &lt; 65.',
+        '8': '<code>else</code> has no condition: it catches every remaining case.',
+        '10': 'Closes the whole if-chain. Exactly one of the four blocks runs.'
+      } },
+      { type: 'p', html: '<b>Order matters.</b> Conditions are tested top to bottom and the first true one wins. If you put <code>s &gt;= 50</code> first, a score of 90 would get "C".' },
+      { type: 'predict', id: 'd4v2-p1', concept: 'control', q: 'What is <code>grade(80) + grade(79) + grade(50) + grade(10)</code>?', answer: 'ABCF', accept: ['"ABCF"'], explain: '80 meets the first test; 79 fails it and meets the second; 50 reaches the third; 10 falls to else.' },
+      { type: 'note', kind: 'py', html: 'Python: <code>if s &gt;= 80:</code> / <code>elif</code> / <code>else:</code> with indentation. Java: round brackets around the condition, braces around each block, and <code>else if</code> as two words. Always use braces, even for one line; CS2030\'s style checker expects them.' },
+      { type: 'h', text: 'The ternary operator: a decision that produces a value' },
+      { type: 'p', html: 'An if statement <i>does</i> things. Sometimes you just want to <i>choose a value</i>. The <g>ternary operator</g> <code>condition ? a : b</code> is an <b>expression</b>: if the condition is true it evaluates to a, otherwise to b.' },
+      { type: 'code', code: 'int k = 7;\nString parity = k % 2 == 0 ? "even" : "odd";   // "odd"\n\n// the same with if/else needs a variable declared first:\nString parity2;\nif (k % 2 == 0) {\n    parity2 = "even";\n} else {\n    parity2 = "odd";\n}' },
+      { type: 'note', kind: 'exam', html: 'The ternary matters in CS2030 because functional style avoids statements. On Day 9 you will write lambdas like <code>x -&gt; x &gt; 0 ? x : -x</code>, where an if statement is not allowed without braces and return. The exams use the ternary freely.' },
+      { type: 'exercise', id: 'd4v2-e1', level: 2, kind: 'Modification', concept: 'control', title: 'Rewrite both ways', prompt: 'Write <code>int abs(int x)</code> twice: once with if/else statements, once as a single return with the ternary operator.', hints: ['If x is negative, the answer is -x.'], solution: 'int abs(int x) {\n    if (x < 0) {\n        return -x;\n    } else {\n        return x;\n    }\n}\n\nint abs2(int x) {\n    return x < 0 ? -x : x;\n}' }
     ] },
-    { title: 'Why classes exist', mins: 15, blocks: [
-      { type: 'p', html: '<b>The problem:</b> so far a "point" would be two separate doubles, x and y, passed around together. Nothing stops you from mixing up one point\'s x with another point\'s y, and every method needs two parameters per point. As programs grow, loose variables become unmanageable.' },
-      { type: 'p', html: '<b>Intuition:</b> a <b>class</b> is a blueprint, like an architect\'s drawing of a house. An <b>object</b> is one house built from that blueprint. Each house has its own data (its own address, its own paint colour) but all houses share the same design and the same things you can do with them.' },
-      { type: 'p', html: '<b>Formally:</b> a class declares <b>fields</b> (the data each object holds) and <b>methods</b> (what each object can do). <code>new</code> creates an object and runs a <b>constructor</b> to fill in its fields. Grouping data with the methods that use it is called <b>encapsulation</b>.' },
-      { type: 'note', kind: 'py', html: '<p>You may have met Python classes: <code>__init__</code> → Java constructor, <code>self</code> → <code>this</code>. Two differences: Java fields must be declared with a type, and Java can make fields <code>private</code> so that only the class itself can touch them. Python has no real privacy.</p>' }
-    ] },
-    { title: 'Building a class one piece at a time', mins: 40, blocks: [
-      { type: 'steps', title: 'Write a Point class', intro: 'Type each step into JShell before revealing the next one.', steps: [
-        { html: '<b>Fields and a constructor.</b> The fields say what every Point holds. The constructor has the class\'s name and <i>no return type</i>. <code>this.x</code> means "this object\'s field x"; plain <code>x</code> is the parameter.', code: 'class Point {\n    private final double x;\n    private final double y;\n\n    Point(double x, double y) {\n        this.x = x;\n        this.y = y;\n    }\n}' },
-        { html: '<b>Create an object.</b> JShell shows something like <code>Point@15975490</code>: the class name plus a hash code. That is Java\'s default description of an object, and it is not very useful.', code: 'jshell> new Point(1, 2)\n$2 ==> Point@15975490', lang: 'jshell' },
-        { html: '<b>Add toString.</b> Every class inherits a <code>toString()</code> method (Day 7 explains how). Writing your own replaces it, and JShell uses it to display the object. <code>@Override</code> asks the compiler to check that you really are replacing an existing method. The header must be exactly <code>public String toString()</code>.', code: '    @Override\n    public String toString() {\n        return "(" + this.x + ", " + this.y + ")";\n    }' },
-        { html: '<b>Add behaviour.</b> A method can read its own fields and, because it is inside the class, the private fields of another Point too.', code: '    double distanceTo(Point other) {\n        double dx = this.x - other.x;\n        double dy = this.y - other.y;\n        return Math.sqrt(dx * dx + dy * dy);\n    }' },
-        { html: '<b>Use it.</b> Re-enter the whole class in JShell (it replaces the old one), then:', code: 'jshell> Point p = new Point(1, 2)\np ==> (1.0, 2.0)\n\njshell> p.distanceTo(new Point(4, 6))\n$7 ==> 5.0', lang: 'jshell' }
+
+    { title: 'Loops: while and for', mins: 40, stages: ['Motivation', 'Syntax breakdown', 'Technical'], blocks: [
+      { type: 'p', html: 'To add 1 + 2 + … + 100 you do not write 100 additions. A <g>loop</g> repeats a block while a condition stays true.' },
+      { type: 'explain', title: 'while: repeat while the condition holds', code: 'int sumTo(int n) {\n    int s = 0;\n    int i = 1;\n    while (i <= n) {\n        s = s + i;\n        i++;\n    }\n    return s;\n}', notes: {
+        '2': 's is an <g>accumulator</g>: it carries the running total. It must start at 0, the value that changes nothing when added.',
+        '3': 'i is the loop counter, starting at the first number to add.',
+        '4': 'Before <b>every</b> repetition, the condition is tested. If false, the loop ends and execution jumps past the closing brace. If it is false the very first time, the body never runs.',
+        '5': 'Add the current number to the total.',
+        '6': '<code>i++</code> is shorthand for <code>i = i + 1</code>. Without this line i never changes, the condition stays true forever, and the program hangs: an infinite loop.',
+        '8': 'Runs once the condition is false (i is n + 1). sumTo(100) returns 5050.'
+      } },
+      { type: 'p', html: 'Nearly every counting loop has the same three parts: start the counter, test it, change it. The <code>for</code> loop puts all three on one line, so you cannot forget one:' },
+      { type: 'explain', title: 'for: the same loop, compacted', code: 'int sum = 0;\nfor (int i = 1; i <= 4; i++) {\n    sum = sum + i;\n}', notes: {
+        '2': 'Three parts separated by semicolons. <b>Start</b> <code>int i = 1</code> runs once. <b>Test</b> <code>i &lt;= 4</code> runs before each repetition. <b>Update</b> <code>i++</code> runs after each repetition. i is in scope only inside the loop.',
+        '3': 'The body. After it, the update runs, then the test again.'
+      } },
+      { type: 'trace', title: 'Step through the for loop', code: 'int sum = 0;\nfor (int i = 1; i <= 4; i++) {\n    sum = sum + i;\n}\nSystem.out.println(sum);', steps: [
+        { line: 1, note: 'sum starts at 0.', vars: [['sum', '0']] },
+        { line: 2, note: 'Start: i = 1. Test 1 &lt;= 4: true.', vars: [['sum', '0'], ['i', '1']] },
+        { line: 3, note: 'sum = 0 + 1.', vars: [['sum', '1'], ['i', '1']] },
+        { line: 2, note: 'Update i to 2. Test 2 &lt;= 4: true.', vars: [['sum', '1'], ['i', '2']] },
+        { line: 3, note: 'sum = 1 + 2.', vars: [['sum', '3'], ['i', '2']] },
+        { line: 2, note: 'i = 3, test true.', vars: [['sum', '3'], ['i', '3']] },
+        { line: 3, note: 'sum = 3 + 3.', vars: [['sum', '6'], ['i', '3']] },
+        { line: 2, note: 'i = 4, test 4 &lt;= 4: true.', vars: [['sum', '6'], ['i', '4']] },
+        { line: 3, note: 'sum = 6 + 4.', vars: [['sum', '10'], ['i', '4']] },
+        { line: 2, note: 'i = 5, test 5 &lt;= 4: <b>false</b>. The loop ends; i goes out of scope.', vars: [['sum', '10'], ['i', '5']] },
+        { line: 5, note: 'Print.', vars: [['sum', '10']], out: '10' }
       ] },
-      { type: 'diagram', svg: '<svg viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two Point objects created from one Point class"><rect class="box" x="95" y="8" width="130" height="44" rx="8"/><text x="160" y="27" text-anchor="middle" font-size="13" font-weight="700">class Point</text><text x="160" y="44" text-anchor="middle" font-size="11" opacity=".75">blueprint: x, y, methods</text><path class="arrow" d="M130 52L75 98"/><path class="arrow" d="M190 52L245 98"/><text x="70" y="80" font-size="11" opacity=".75">new Point(1, 2)</text><text x="200" y="80" font-size="11" opacity=".75">new Point(4, 6)</text><rect class="box" x="15" y="100" width="120" height="58" rx="8"/><text x="75" y="120" text-anchor="middle" font-size="12" font-weight="700">a Point object</text><text x="75" y="138" text-anchor="middle" font-size="12">x = 1.0</text><text x="75" y="153" text-anchor="middle" font-size="12">y = 2.0</text><rect class="box" x="185" y="100" width="120" height="58" rx="8"/><text x="245" y="120" text-anchor="middle" font-size="12" font-weight="700">a Point object</text><text x="245" y="138" text-anchor="middle" font-size="12">x = 4.0</text><text x="245" y="153" text-anchor="middle" font-size="12">y = 6.0</text></svg>', caption: 'One class, many objects. Each object has its own copy of the fields.' },
-      { type: 'table', head: ['Piece', 'Memorise or understand?'], rows: [
-        ['<code>class Name { … }</code>', 'Memorise. Class names start with a capital letter.'],
-        ['<code>private final Type field;</code>', 'Memorise the shape; understand why (next section).'],
-        ['Constructor: <code>Name(params) { this.field = param; }</code>', 'Memorise: same name as the class, no return type.'],
-        ['<code>@Override public String toString()</code>', 'Memorise exactly. Forgetting <code>public</code> is a compile error.'],
-        ['<code>this.field</code>', 'Understand: the object the method was called on. CS2030 style always writes <code>this.</code>.']
-      ] }
+      { type: 'table', head: ['Shorthand', 'Means'], rows: [
+        ['<code>i++</code>', '<code>i = i + 1</code>'],
+        ['<code>i--</code>', '<code>i = i - 1</code>'],
+        ['<code>s += x</code>', '<code>s = s + x</code> (also <code>-=</code>, <code>*=</code>, <code>/=</code>)']
+      ] },
+      { type: 'p', html: '<b>When to use which:</b> use <code>for</code> when you know how many times to repeat (count from 1 to n). Use <code>while</code> when you repeat until something happens and do not know how many steps that takes, such as removing digits until none are left:' },
+      { type: 'code', code: 'int countDigits(int n) {   // n is positive\n    int count = 0;\n    while (n > 0) {\n        n = n / 10;   // drop the last digit\n        count++;\n    }\n    return count;\n}\n// countDigits(37) is 2' }
     ] },
-    { title: 'private and final: encapsulation and immutability', mins: 35, blocks: [
-      { type: 'p', html: '<b>private</b> means only code inside the class can see the field. Outside, it is a compile error:' },
-      { type: 'code', lang: 'jshell', code: 'jshell> p.x\n|  Error:\n|  x has private access in Point' },
-      { type: 'p', html: '<b>Why hide fields?</b> If outsiders cannot touch x, you can later change how a Point stores its data (polar coordinates, say) without breaking any code that uses Point. Outsiders depend only on the methods: the class\'s <b>abstraction barrier</b>.' },
-      { type: 'p', html: '<b>final</b> means the field is set once, in the constructor, and can never be reassigned:' },
-      { type: 'code', lang: 'jshell', code: 'jshell> class Bad {\n   ...>     private final int n;\n   ...>     Bad(int n) { this.n = n; }\n   ...>     void inc() { this.n = this.n + 1; }\n   ...> }\n|  Error:\n|  cannot assign a value to final variable n' },
-      { type: 'p', html: '<b>Immutability:</b> an object whose fields can never change. To "change" an immutable object you build and return a <i>new</i> one, and the old one is untouched:' },
-      { type: 'code', code: '    Point moveBy(double dx, double dy) {\n        return new Point(this.x + dx, this.y + dy);\n    }' },
-      { type: 'code', lang: 'jshell', code: 'jshell> Point q = p.moveBy(3, 4)\nq ==> (4.0, 6.0)\n\njshell> p\np ==> (1.0, 2.0)' },
-      { type: 'note', kind: 'exam', html: '<p>Every CS2030 paper requires immutability. Exam transcripts test it directly: a method is called <i>without</i> saving its result, and the next line shows the original object unchanged. If your object changed, you lose the marks.</p>' },
-      { type: 'mcq', id: 'd4-q1', concept: 'classes', q: '<code>Point p = new Point(1, 2); p.moveBy(5, 5); p</code>. What does JShell show for the last line?', options: ['<code>p ==&gt; (6.0, 7.0)</code>', '<code>p ==&gt; (1.0, 2.0)</code>', 'A compile error', '<code>p ==&gt; Point@…</code>'], answer: 1, explain: 'moveBy returns a new Point, but the result was not saved. p still refers to the original, unchanged object.' }
+
+    { title: 'Tracing loops with state tables', mins: 35, stages: ['Execution walkthrough', 'Guided practice'], blocks: [
+      { type: 'p', html: 'You cannot run code in the exam. The reliable way to predict a loop is a <g>state table</g>: one column per variable, plus the condition, and one row per time the condition is tested. It is slow at first and fast with practice, and it never guesses.' },
+      { type: 'steps', title: 'Worked example: what does this print?', intro: '<code>int i = 10; while (i &gt; 1) { i = i / 2; System.out.print(i + " "); }</code>', steps: [
+        { html: 'Columns: i, test (i &gt; 1), printed so far. Row 0: i = 10, test true.' },
+        { html: 'Body: i = 10 / 2 = 5, print "5 ". Test 5 &gt; 1: true.' },
+        { html: 'Body: i = 5 / 2 = 2 (integer division), print "2 ". Test true.' },
+        { html: 'Body: i = 2 / 2 = 1, print "1 ". Test 1 &gt; 1: false. Stop.' },
+        { html: 'Output: <code>5 2 1 </code>. Note that 10 itself is never printed, because the print comes after the halving. Exam traps are usually in exactly this kind of ordering detail.' }
+      ] },
+      { type: 'exercise', id: 'd4v2-e2', level: 2, kind: 'Tracing', concept: 'control', title: 'Three state tables', prompt: 'Trace each with a table and give the output.<br>(a) <code>int t = 0; for (int i = 0; i &lt; 5; i += 2) { t += i; } System.out.println(t);</code><br>(b) <code>int r = 1; for (int i = 2; i &lt;= 5; i++) { r = r * i; } System.out.println(r);</code><br>(c) <code>int c = 0; for (int a = 1; a &lt;= 3; a++) { for (int b = a; b &lt;= 3; b++) { c++; } } System.out.println(c);</code>', hints: ['(a) i takes the values 0, 2, 4.', '(b) This multiplies 2 × 3 × 4 × 5.', '(c) A loop inside a loop: for each a, the inner loop runs fully. Count inner runs for a = 1, 2, 3.'], solution: '(a) i: 0, 2, 4 -> t = 0, 2, 6.        prints 6\n(b) r: 2, 6, 24, 120.                 prints 120\n(c) a=1: b=1,2,3 (3); a=2: b=2,3 (2); a=3: b=3 (1).  prints 6', solLang: 'text' },
+      { type: 'predict', id: 'd4v2-p2', concept: 'control', q: 'What is printed?', code: 'int x = 5;\nx += 3;\nx *= 2;\nx--;\nSystem.out.println(x);', answer: '15', explain: '5 + 3 = 8, 8 × 2 = 16, 16 − 1 = 15.' }
     ] },
-    { title: 'Several constructors: this(...)', mins: 20, blocks: [
-      { type: 'p', html: 'A class can have several constructors with different parameter lists (<b>overloading</b>). To avoid repeating code, one constructor can call another with <code>this(...)</code>. It must be the first statement.' },
-      { type: 'code', code: 'class Book {\n    private final String title;\n    private final int pages;\n\n    Book(String title, int pages) {\n        this.title = title;\n        this.pages = pages;\n    }\n\n    Book(String title) {\n        this(title, 0);            // delegate, with a default\n    }\n\n    @Override\n    public String toString() {\n        return this.title + " (" + this.pages + "p)";\n    }\n}' },
-      { type: 'code', lang: 'jshell', code: 'jshell> new Book("Dune", 412)\n$9 ==> Dune (412p)\n\njshell> new Book("Draft")\n$10 ==> Draft (0p)' },
-      { type: 'p', html: 'A constructor can also be <code>private</code>: only code inside the class can call it. This is useful when outsiders should start from a default but the class itself needs to build objects with any value (see Counter below).' }
+
+    { title: 'Worked example: isPrime from Lecture 2', mins: 35, stages: ['Worked examples', 'Exam application'], blocks: [
+      { type: 'p', html: 'Lecture 2 uses isPrime as its example of a loop, then rewrites it with streams. Building the loop version properly now means the stream version on Day 9 will be a translation, not a mystery.' },
+      { type: 'steps', title: 'Design isPrime(n)', steps: [
+        { html: '<b>Problem.</b> A prime is a whole number of at least 2 whose only divisors are 1 and itself. Input: int n. Output: boolean.' },
+        { html: '<b>Plan.</b> Try every candidate divisor i from 2 upward. If any divides n exactly (<code>n % i == 0</code>), n is not prime. If none does, it is.' },
+        { html: '<b>Where to stop?</b> If n = a × b, the smaller of a and b is at most √n. So we only test i while <code>i * i &lt;= n</code>. (Testing up to n − 1 is also correct, just slower.)' },
+        { html: '<b>Edge cases first.</b> n &lt; 2 is not prime. Handle it before the loop with an early return.' },
+        { html: '<b>Code.</b>', code: 'boolean isPrime(int n) {\n    if (n < 2) {\n        return false;\n    }\n    for (int i = 2; i * i <= n; i++) {\n        if (n % i == 0) {\n            return false;    // found a divisor: stop immediately\n        }\n    }\n    return true;             // the loop finished without finding one\n}' },
+        { html: '<b>Verify.</b> isPrime(1) false; isPrime(2): the test 2 × 2 &lt;= 2 is false, so the loop body never runs, and the answer is true (correct). isPrime(9): i = 2 no, i = 3 divides, false. isPrime(13): i = 2, 3 do not divide; 4 × 4 = 16 &gt; 13 so stop, true. isPrime(25): i = 5 divides, false. All match real JShell output.' },
+        { html: '<b>Common mistake:</b> writing <code>else { return true; }</code> inside the loop. Then the method returns after testing only i = 2, so isPrime(9) wrongly says true. "Not found yet" is not "never found"; only after the loop ends do you know.' }
+      ] },
+      { type: 'exercise', id: 'd4v2-e3', level: 3, kind: 'Implementation', concept: 'control', title: 'countPrimes', prompt: 'Using isPrime, write <code>int countPrimes(int n)</code>: how many primes are there from 1 to n inclusive? countPrimes(10) is 4 (2, 3, 5, 7). countPrimes(100) is 25.', hints: ['An accumulator count starting at 0.', 'Loop i from 1 to n and add 1 when isPrime(i).'], solution: 'int countPrimes(int n) {\n    int count = 0;\n    for (int i = 1; i <= n; i++) {\n        if (isPrime(i)) {\n            count++;\n        }\n    }\n    return count;\n}', explain: 'On Day 9 this becomes <code>IntStream.rangeClosed(1, n).filter(i -&gt; isPrime(i)).count()</code>: the loop and the counter disappear into the library.' }
     ] },
-    { title: 'Practice', mins: 60, blocks: [
-      { type: 'mcq', id: 'd4-q2', label: 'L1 Recognition', concept: 'classes', q: 'Which is a valid constructor for <code>class Car</code>?', options: ['<code>void Car(String model) { … }</code>', '<code>Car(String model) { … }</code>', '<code>car(String model) { … }</code>', '<code>String Car() { … }</code>'], answer: 1, explain: 'A constructor has exactly the class\'s name and no return type, not even void. With void it would be an ordinary method that happens to be called Car.' },
-      { type: 'exercise', id: 'd4-e1', level: 2, concept: 'classes', title: 'Complete the Rectangle', prompt: 'Fill in the blanks so that <code>new Rectangle(3, 4)</code> shows <code>3 x 4</code> and <code>.area()</code> returns 12.', code: 'class Rectangle {\n    private final int width;\n    private final int height;\n\n    Rectangle(int width, int height) {\n        ___\n        ___\n    }\n\n    int area() {\n        return ___;\n    }\n\n    @Override\n    public String toString() {\n        return ___;\n    }\n}', hints: ['Use this.width = width; for each field.', 'toString: <code>this.width + " x " + this.height</code>.'], solution: 'class Rectangle {\n    private final int width;\n    private final int height;\n\n    Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    int area() {\n        return this.width * this.height;\n    }\n\n    @Override\n    public String toString() {\n        return this.width + " x " + this.height;\n    }\n}' },
-      { type: 'exercise', id: 'd4-e2', level: 3, concept: 'design', title: 'Immutable Counter', prompt: 'Write a Counter that reproduces this transcript exactly. The public constructor takes no arguments, and <code>increment</code> must not change the existing object.', lang: 'jshell', code: 'jshell> Counter c = new Counter()\nc ==> Counter: 0\n\njshell> c.increment().increment()\n$.. ==> Counter: 2\n\njshell> c\nc ==> Counter: 0', hints: ['You need a field to store the count, but no public way to set it.', 'Add a private one-argument constructor, and have the public one call <code>this(0)</code>.', 'increment returns <code>new Counter(this.count + 1)</code>.'], solution: 'class Counter {\n    private final int count;\n\n    Counter() {\n        this(0);\n    }\n\n    private Counter(int count) {\n        this.count = count;\n    }\n\n    Counter increment() {\n        return new Counter(this.count + 1);\n    }\n\n    @Override\n    public String toString() {\n        return "Counter: " + this.count;\n    }\n}', explain: 'The private constructor lets the class itself create a Counter with any count, while outsiders can only start from 0. This pattern appears in almost every exam answer.' },
-      { type: 'exercise', id: 'd4-e3', level: 4, concept: 'classes', title: 'Exam: 2223S2 Q1 (4 marks)', prompt: 'Open your 2223S2 paper at Question 1 (the Route class). Write it from the given skeleton and check every line of its transcript in JShell. Note that distance is a <b>String</b> in this question, not a number. Aim for 10 minutes.', hints: ['Two constructors: the 2-argument one delegates with <code>this(origin, destination, "")</code>.', 'Look carefully at toString in the transcript: <code>Clementi --&gt; BuonaVista</code>. The distance is not printed.', 'getDistance returns the String field. JShell shows it in quotes, as in <code>"12"</code>.'], solution: 'class Route {\n    private final String origin;\n    private final String destination;\n    private final String distance;\n\n    Route(String origin, String destination, String distance) {\n        this.origin = origin;\n        this.destination = destination;\n        this.distance = distance;\n    }\n\n    Route(String origin, String destination) {\n        this(origin, destination, "");\n    }\n\n    String getDistance() {\n        return this.distance;\n    }\n\n    @Override\n    public String toString() {\n        return this.origin + " --> " + this.destination;\n    }\n}', explain: 'Checked in JShell against all four lines of the transcript. Keep this file: Day 5 builds City on top of it.' }
+
+    { title: 'Common loop bugs', mins: 25, stages: ['Contrast', 'Debugging'], blocks: [
+      { type: 'table', head: ['Bug', 'Example', 'Symptom', 'Fix'], rows: [
+        ['<g>off-by-one error</g>', '<code>for (int i = 1; i &lt; n; i++)</code> to sum 1..n', 'Misses n', 'Use <code>&lt;=</code>, or check the first and last values by hand'],
+        ['Wrong start value', '<code>int product = 0;</code> before multiplying', 'Always 0', 'Start a product at 1, a sum at 0'],
+        ['Counter never changes', 'while loop without <code>i++</code>', 'Program hangs', 'Check every loop changes something in its condition'],
+        ['Return inside loop too early', '<code>else return true;</code> in isPrime', 'Wrong answers for some inputs', 'Decide "none found" only after the loop'],
+        ['Accumulator declared inside the loop', '<code>for (...) { int s = 0; s += i; }</code>', 's resets every time and is not visible after', 'Declare it before the loop']
+      ] },
+      { type: 'exercise', id: 'd4v2-e4', level: 2, kind: 'Debugging', concept: 'control', title: 'factorial is broken', prompt: 'This should compute n! (5! = 120) but returns 0 for every n. There are two bugs. Find and fix both.', code: 'int fact(int n) {\n    int r = 0;\n    for (int i = 1; i < n; i++) {\n        r = r * i;\n    }\n    return r;\n}', hints: ['What is 0 multiplied by anything?', 'With i &lt; n, is n itself ever multiplied in?'], solution: 'int fact(int n) {\n    int r = 1;                      // bug 1: a product must start at 1\n    for (int i = 2; i <= n; i++) {  // bug 2: <= so n is included (starting at 2 is fine)\n        r = r * i;\n    }\n    return r;\n}' }
     ] },
-    { title: 'Summary and mastery check', mins: 5, blocks: [
-      { type: 'list', items: ['A class bundles fields and methods; <code>new</code> runs a constructor to create an object.', 'Fields are <code>private final</code>: hidden from outsiders, never reassigned.', '"Changing" an immutable object means returning a new object; the original is untouched.', 'toString controls how JShell and println show an object; the header is <code>public String toString()</code>.', 'Constructors can be overloaded and can delegate with <code>this(...)</code> as their first line.'] },
-      { type: 'checklist', id: 'd4-mastery', title: 'Mastery checkpoint', pass: 3, items: ['Route reproduces all four lines of the 2223S2 Q1 transcript', 'Counter written without hints, and <code>c</code> stays at 0', 'I can explain in one sentence each why fields are private and why they are final', 'I can read "x has private access" and "cannot assign a value to final variable" and know the cause'] }
+
+    { title: 'Practice set', mins: 40, stages: ['Independent practice'], blocks: [
+      { type: 'exercise', id: 'd4v2-e5', level: 2, kind: 'Implementation', concept: 'control', title: 'digitSum', prompt: 'Write <code>int digitSum(int n)</code> for positive n: the sum of its digits. digitSum(4738) is 22.', hints: ['Day 2: n % 10 is the last digit; n / 10 removes it.', 'Loop while n &gt; 0.'], solution: 'int digitSum(int n) {\n    int s = 0;\n    while (n > 0) {\n        s += n % 10;\n        n = n / 10;\n    }\n    return s;\n}' },
+      { type: 'exercise', id: 'd4v2-e6', level: 3, kind: 'Implementation', concept: 'control', title: 'FizzBuzz line', prompt: 'Write <code>String fizz(int n)</code> returning "FizzBuzz" if n is divisible by 15, "Fizz" if by 3, "Buzz" if by 5, else the number as text. Then print fizz(1) to fizz(15) on one line separated by spaces.', hints: ['Which test must come first, and why?', 'The number as text: <code>"" + n</code>.'], solution: 'String fizz(int n) {\n    if (n % 15 == 0) {\n        return "FizzBuzz";\n    } else if (n % 3 == 0) {\n        return "Fizz";\n    } else if (n % 5 == 0) {\n        return "Buzz";\n    } else {\n        return "" + n;\n    }\n}\nfor (int i = 1; i <= 15; i++) {\n    System.out.print(fizz(i) + " ");\n}', explain: 'The 15 test must come first: 15 is also divisible by 3, and the first true branch wins.' },
+      { type: 'exercise', id: 'd4v2-e7', level: 3, kind: 'Implementation', concept: 'control', title: 'power without Math.pow', prompt: 'Write <code>long power(int base, int exp)</code> for exp ≥ 0 using a loop. power(2, 10) is 1024; power(5, 0) is 1. Use <code>long</code> (a bigger whole-number type than int) for the result.', hints: ['Start at 1 and multiply by base, exp times.'], solution: 'long power(int base, int exp) {\n    long r = 1;\n    for (int i = 0; i < exp; i++) {\n        r = r * base;\n    }\n    return r;\n}', explain: 'Counting <code>i = 0; i &lt; exp</code> runs exactly exp times, the standard "repeat k times" pattern. Day 5 writes the same method recursively.' }
+    ] },
+
+    { title: 'Exam connection and consolidation', mins: 15, stages: ['Exam application', 'Consolidation'], blocks: [
+      { type: 'p', html: '<b>Why CS2030 cares, and why it later moves away from loops.</b> Lecture 2 calls loops like these <g>external iteration</g>: you manage the counter, the test and the accumulator yourself, and every one is a place for an off-by-one bug. Streams (Day 9) replace them with <g>internal iteration</g>: you say <i>what</i> to do with every element and the library does the looping. You will understand that improvement only if you have felt the cost of the manual version, which is what today was for. Exam papers still contain loops in tracing questions, and the recursion questions on Day 5 rely on the same tracing skill.' },
+      { type: 'list', items: [
+        'if conditions must be booleans; the first true branch wins; always use braces.',
+        'The ternary <code>c ? a : b</code> is an expression that chooses a value.',
+        'for = start; test; update. Use while when the number of steps is unknown.',
+        'Sums start at 0, products at 1. Check the first and last iterations for off-by-one errors.',
+        'Trace with a state table, one row per test of the condition.'
+      ] },
+      { type: 'mcq', id: 'd4v2-m1', concept: 'control', q: 'How many times does the body of <code>for (int i = 3; i &lt; 10; i += 3)</code> run?', options: ['2', '3', '4', '7'], answer: 1, explain: 'i = 3, 6, 9 run; then i = 12 fails the test.' },
+      { type: 'mcq', id: 'd4v2-m2', concept: 'control', q: 'Which compiles?', options: ['<code>if (x = 5) { }</code>', '<code>if (x) { }</code> where x is an int', '<code>int y = x &gt; 0 ? 1 : 0;</code>', '<code>String s = x &gt; 0 ? "pos" : 0;</code>'], answer: 2, explain: '(a) = is assignment, giving an int, not a boolean. (b) an int is not a boolean. (d) the two branches give a String and an int, which cannot both go into a String.' },
+      { type: 'checklist', id: 'd4v2-mastery', title: 'Mastery checkpoint', items: ['All three state tables correct', 'isPrime written from memory and tested on 1, 2, 9, 13, 25', 'I found both factorial bugs'] },
+      { type: 'p', html: 'Next: <a href="#/day/5">Day 5: recursion, Strings and Lists</a>.' }
     ] }
   ]
 });
